@@ -64,7 +64,7 @@ import { isStructuralChange, isValidRestructure, restructureWorld } from "./worl
 import { seedReputations } from "./teams/reputationSeed.js";
 import { updateHype } from "./finance/hype.js";
 import {
-  settleSeasonEnd, chargeSeasonStart, wageBill, financeScaleFor, capCredit,
+  settleSeasonEnd, chargeSeasonStart, wageBill, financeScaleFor, creditTeam, saleSurplusAfter,
 } from "./finance/budget.js";
 import { clampScoutingSpend } from "./finance/scouting.js";
 import { competitionOf, competitionTeamCount, competitionNationalities, tierOf, competitionSplit } from "./competitions.js";
@@ -686,15 +686,22 @@ export function simOffseasonReporting(
       // both need the size of the division that position is out of — a 3rd of
       // 12 is not a 3rd of 20.
       const divisionSize = competitionTeamCount(competitionOf(league.competitions, compId));
+      const isUser = t.tid === league.meta.userTid;
       const budget = settleSeasonEnd(
-        t.budget, rank, t.hype, t.scoutingSpend, scale, divisionSize, t.tid === league.meta.userTid,
+        t.budget, rank, t.hype, t.scoutingSpend, scale, divisionSize,
+        isUser ? (t.saleSurplus ?? 0) : undefined,
       );
+      // The user's sale surplus shrinks to what is still above the line (see
+      // capCredit); AI clubs never carry the field.
+      const surplus = isUser
+        ? { saleSurplus: saleSurplusAfter(t.budget, budget, scale, t.hype, t.saleSurplus, "income") }
+        : {};
       const hype = row ? updateHype(t.hype, row, rank, divisionSize) : t.hype;
       // The scouting spend the club committed to during the offseason window
       // (nextScoutingSpend) now locks in for the coming season. AI teams never
       // touch it, so it stays at the default they were created with.
       const scoutingSpend = clampScoutingSpend(t.nextScoutingSpend, budget);
-      return { ...t, budget, hype, scoutingSpend, nextScoutingSpend: scoutingSpend };
+      return { ...t, budget, hype, scoutingSpend, nextScoutingSpend: scoutingSpend, ...surplus };
     });
   };
   for (const comp of league.competitions) settle(tablesByCompId.get(comp.id)!, comp.id);
@@ -1269,16 +1276,22 @@ export function simOffseasonReporting(
   //      measured against. Charged before the base allocation arrives because
   //      it is owed on last season's debt, not on this season's income.
   const salaryMap = new Map(players.map((p) => [p.pid, p.contract.salary]));
-  teams = teams.map((t) => ({
-    ...t,
-    budget: chargeSeasonStart(
-      t.tid === league.meta.userTid ? applyDebtInterest(t.budget) : t.budget,
-      wageBill([...t.roster, ...t.academyRoster], salaryMap),
-      financeScaleFor(league.competitions, t.compId, t.tid, league.meta.userTid, league.difficulty),
-      t.hype,
-      t.tid === league.meta.userTid,
-    ),
-  }));
+  teams = teams.map((t) => {
+    const scale = financeScaleFor(league.competitions, t.compId, t.tid, league.meta.userTid, league.difficulty);
+    if (t.tid !== league.meta.userTid) {
+      return {
+        ...t,
+        budget: chargeSeasonStart(t.budget, wageBill([...t.roster, ...t.academyRoster], salaryMap), scale, t.hype),
+      };
+    }
+    const prev = applyDebtInterest(t.budget);
+    const budget = chargeSeasonStart(
+      prev, wageBill([...t.roster, ...t.academyRoster], salaryMap), scale, t.hype, t.saleSurplus ?? 0,
+    );
+    // Interest only applies to a negative balance, where the surplus is 0
+    // anyway, so measuring from `prev` rather than `t.budget` loses nothing.
+    return { ...t, budget, saleSurplus: saleSurplusAfter(prev, budget, scale, t.hype, t.saleSurplus, "income") };
+  });
 
   // 6.6. AI formation selection: each AI club lines up in whichever shape
   //      fields its strongest XI given the just-settled roster (youth, transfers,
@@ -1397,17 +1410,17 @@ export function simOffseasonReporting(
       // in the game (see clampBudget).
       // An add-on the USER is owed for a player he sold is sale money and
       // skips the ceiling (see capCredit).
-      const budget = d > 0
-        ? capCredit(
-            t.budget,
-            t.budget + d,
-            financeScaleFor(league.competitions, t.compId, t.tid, league.meta.userTid, league.difficulty),
-            t.hype,
-            t.tid === league.meta.userTid,
-            "sale",
-          )
-        : t.budget + d;
-      return { ...t, budget };
+      if (d < 0) return { ...t, budget: t.budget + d };
+      return {
+        ...t,
+        ...creditTeam(
+          t,
+          t.budget + d,
+          financeScaleFor(league.competitions, t.compId, t.tid, league.meta.userTid, league.difficulty),
+          t.tid === league.meta.userTid,
+          "sale",
+        ),
+      };
     });
   }
 

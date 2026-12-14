@@ -6,7 +6,7 @@ import { usePlayerMap } from "../usePlayerMap.js";
 import { HelpHint } from "../components/HelpHint.js";
 import { computeStandings } from "../../core/standings.js";
 import {
-  seasonRevenue, wageBill, financeScaleFor, budgetCap, settleSeasonEnd, chargeSeasonStart,
+  seasonRevenue, wageBill, financeScaleFor, budgetCap, settleSeasonEnd, chargeSeasonStart, saleSurplusAfter,
 } from "../../core/finance/budget.js";
 import { seasonPrizeIncome } from "../../core/finance/prizeIncome.js";
 import { ClauseLedger } from "../components/ClauseLedger.js";
@@ -203,8 +203,8 @@ export function Finance() {
 
   // The savings ceiling, surfaced because it is the one mechanic on this page
   // that can refuse money silently. For the user's club (capCredit) it caps
-  // income only: sale receipts skip it, and a balance already above the line
-  // is never cut back down, so capUsed can read over 100%.
+  // income only: sale receipts skip it and income never cuts them back down,
+  // so capUsed can read over 100% after a sale.
   const cap = budgetCap(scale, userTeam.hype);
   const capUsed = cap > 0 ? Math.max(0, userTeam.budget) / cap : 0;
 
@@ -218,14 +218,21 @@ export function Finance() {
   // so over-promised for any club near its cap: it quoted money the offseason
   // was going to destroy on arrival.
   //
+  // Both take the user's sale surplus, so sale money above the line is held
+  // there rather than snapped down (see capCredit).
+  //
   // Both remain estimates. The rank is provisional until the table is final,
   // hype moves between the two steps (so the second clamp really uses a
   // ceiling we can't know yet), and the wage line is next season's roster,
   // after retirements, expiries and youth intake.
   const afterSettlement = settleSeasonEnd(
-    userTeam.budget, rank, userTeam.hype, userTeam.scoutingSpend, scale, divisionSize, true,
+    userTeam.budget, rank, userTeam.hype, userTeam.scoutingSpend, scale, divisionSize,
+    userTeam.saleSurplus ?? 0,
   );
-  const startNext = chargeSeasonStart(afterSettlement, wages, scale, userTeam.hype, true);
+  const startNext = chargeSeasonStart(
+    afterSettlement, wages, scale, userTeam.hype,
+    saleSurplusAfter(userTeam.budget, afterSettlement, scale, userTeam.hype, userTeam.saleSurplus, "income"),
+  );
   const rawSettlement =
     userTeam.budget + revenue.successPayout + revenue.hypeRevenue - userTeam.scoutingSpend;
   const rawStart = afterSettlement + revenue.base - wages;
@@ -362,7 +369,9 @@ export function Finance() {
             <div
               className={
                 "fin-meter-fill"
-                + (capUsed >= 1 ? " fin-meter-fill--over" : capUsed >= 0.85 ? " fin-meter-fill--warn" : "")
+                // Exactly full is the warning (the next cheque is refused);
+                // OVER full only happens after a sale and costs nothing.
+                + (capUsed > 1 ? "" : capUsed >= 1 ? " fin-meter-fill--over" : capUsed >= 0.85 ? " fin-meter-fill--warn" : "")
               }
               style={{ width: `${Math.min(100, Math.max(0, capUsed * 100))}%` }}
             />

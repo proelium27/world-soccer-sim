@@ -132,23 +132,32 @@ export type CreditKind = "sale" | "income";
  * What a credit can carry a club's balance up to: `clampBudget` for every AI
  * club, unchanged, and a gentler rule for the USER's club (bug #2, 2026-12-14).
  *
- * For the user, two things the plain clamp got wrong are fixed:
+ * Before this, selling a player near the ceiling swapped an asset for nothing:
+ * the fee arrived and everything above `budgetCap` was deleted. Now, for the
+ * user only:
  *
- * 1. **Sale receipts are never capped** (`kind: "sale"`): transfer fees, loan
- *    fees, sell-ons and add-ons owed on players he sold. Selling a player
- *    swaps an asset for cash; the old clamp deleted the cash outright for a
- *    club near its ceiling, so a sale could make the user strictly poorer.
- * 2. **The ceiling never takes money away** (`kind: "income"`): prize money,
- *    hype revenue and the base allocation still can't lift the balance past
- *    `budgetCap`, but a balance already above it (from a sale, or because hype
- *    fell and the ceiling with it) stays where it was rather than being snapped
- *    down to the line. Without this, sale money kept by rule 1 would simply be
- *    deleted by the next prize cheque instead.
+ * - **Sale receipts are never capped** (`kind: "sale"`): transfer fees, loan
+ *   fees, sell-ons and add-ons owed on players he sold. The part of the
+ *   balance above the ceiling that came from sales is remembered as
+ *   `StoredTeam.saleSurplus` (see `saleSurplusAfter`).
+ * - **Income never deletes that sale money** (`kind: "income"`): prize money,
+ *   hype revenue and the season allocation are capped at `cap + protected`,
+ *   where `protected` is the sale surplus still actually in the bank. So income
+ *   can't add to a balance above the line, and can't cut the sale money back
+ *   down either. Without this, the next prize cheque would `Math.min` the kept
+ *   fee straight back to the line, which just moves the bug later in the season.
  *
- * A debit is never touched for the user (`next <= prev` passes through).
+ * **Why the surplus is tracked rather than "never cut any balance down".** The
+ * simpler rule also protects money above the line that did NOT come from a
+ * sale (hype fell and took the ceiling with it). An unmanaged user club in a
+ * headless audit banks up to its ceiling and then loses hype, so that rule
+ * would leave it richer than before, and every AI club in its division reads
+ * the user's balance through `deriveLeagueContexts`' wealth normalization. With
+ * the surplus tracked, a club that never sold (every AI club, and the
+ * unmanaged user) gets exactly `clampBudget`, so audits are byte-identical.
  *
- * **AI clubs must stay byte-identical** — the weak leagues run on transfer
- * receipts and their solvency is tuned against the plain clamp — so `isUser`
+ * **AI clubs must stay byte-identical**: the weak leagues run on transfer
+ * receipts and their solvency is tuned against the plain clamp. `isUser`
  * false is exactly `clampBudget(next)`, including the unconditional clamp on a
  * zero or negative delta that some call sites relied on.
  */
@@ -159,10 +168,55 @@ export function capCredit(
   hype: number,
   isUser: boolean,
   kind: CreditKind,
+  saleSurplus = 0,
 ): number {
   if (!isUser) return clampBudget(next, scale, hype);
-  if (kind === "sale" || next <= prev) return next;
-  return Math.min(next, Math.max(prev, budgetCap(scale, hype)));
+  if (kind === "sale") return next;
+  const cap = budgetCap(scale, hype);
+  return Math.min(next, cap + protectedSurplus(prev, cap, saleSurplus));
+}
+
+/** The part of a stored sale surplus still actually above the ceiling. */
+function protectedSurplus(prev: number, cap: number, saleSurplus: number): number {
+  return Math.min(Math.max(0, saleSurplus), Math.max(0, prev - cap));
+}
+
+/**
+ * The user's `saleSurplus` after a credit moved his balance `prev` → `budget`.
+ * A sale adds what it brought in, up to what is actually above the ceiling;
+ * income only ever shrinks it (to what is still above the line). Spending
+ * needs no call: a stale surplus is reconciled here at the next credit, since
+ * only the part still above the ceiling ever counts.
+ */
+export function saleSurplusAfter(
+  prev: number,
+  budget: number,
+  scale: number,
+  hype: number,
+  saleSurplus: number | undefined,
+  kind: CreditKind,
+): number {
+  const cap = budgetCap(scale, hype);
+  const kept = protectedSurplus(prev, cap, saleSurplus ?? 0);
+  const added = kind === "sale" ? Math.max(0, budget - prev) : 0;
+  return Math.max(0, Math.min(budget - cap, kept + added));
+}
+
+/**
+ * `capCredit` + `saleSurplusAfter` for one team, as the fields to spread onto
+ * it. An AI club gets `{ budget }` only (no `saleSurplus` key), so its object
+ * shape is exactly what it was.
+ */
+export function creditTeam(
+  t: { budget: number; hype: number; saleSurplus?: number },
+  next: number,
+  scale: number,
+  isUser: boolean,
+  kind: CreditKind,
+): { budget: number; saleSurplus?: number } {
+  const budget = capCredit(t.budget, next, scale, t.hype, isUser, kind, t.saleSurplus ?? 0);
+  if (!isUser) return { budget };
+  return { budget, saleSurplus: saleSurplusAfter(t.budget, budget, scale, t.hype, t.saleSurplus, kind) };
 }
 
 export interface SeasonRevenue {
@@ -246,11 +300,13 @@ export function settleSeasonEnd(
   scoutingSpend: number,
   scale: number,
   divisionSize = NUM_TEAMS,
-  isUser = false,
+  /** The USER's `saleSurplus`; leave undefined for an AI club (see capCredit). */
+  userSaleSurplus?: number,
 ): number {
   const { successPayout: payout, hypeRevenue } = seasonRevenue(rank, hype, scale, divisionSize);
   return capCredit(
-    currentBudget, currentBudget + payout + hypeRevenue - scoutingSpend, scale, hype, isUser, "income",
+    currentBudget, currentBudget + payout + hypeRevenue - scoutingSpend, scale, hype,
+    userSaleSurplus !== undefined, "income", userSaleSurplus,
   );
 }
 
@@ -261,9 +317,12 @@ export function settleSeasonEnd(
  * the season are paid out of it immediately.
  */
 export function chargeSeasonStart(
-  currentBudget: number, wages: number, scale: number, hype: number, isUser = false,
+  currentBudget: number, wages: number, scale: number, hype: number,
+  /** The USER's `saleSurplus`; leave undefined for an AI club (see capCredit). */
+  userSaleSurplus?: number,
 ): number {
   return capCredit(
-    currentBudget, currentBudget + BASE_SEASON_BUDGET * scale - wages, scale, hype, isUser, "income",
+    currentBudget, currentBudget + BASE_SEASON_BUDGET * scale - wages, scale, hype,
+    userSaleSurplus !== undefined, "income", userSaleSurplus,
   );
 }

@@ -151,7 +151,7 @@ describe("Finance page", () => {
    * money the offseason will delete. Pinned by putting the club ON its ceiling:
    * every projected figure from there has to stay at the cap.
    */
-  it("never projects a balance above the savings ceiling", () => {
+  it("never projects income past the savings ceiling", () => {
     const base = makeLeague(0, 1);
     const userTeam = base.teams.find((t) => t.tid === base.meta.userTid)!;
     const cap = budgetCap(
@@ -175,6 +175,35 @@ describe("Finance page", () => {
     const projected = Number(tile![1].replace(/[$,]/g, ""));
     expect(Number.isFinite(projected)).toBe(true);
     expect(projected).toBeLessThanOrEqual(Math.round(cap));
+  });
+
+  /**
+   * Bug #2 (2026-12-14): sale money can leave the user ABOVE the ceiling, and
+   * the ceiling must never cut that back down. So a balance over the line from
+   * a sale is projected to stay exactly where it is (income refused, nothing
+   * taken), not snapped to the cap the way the old clamp did.
+   */
+  it("holds a balance that is already above the ceiling instead of cutting it", () => {
+    const base = makeLeague(0, 1);
+    const userTeam = base.teams.find((t) => t.tid === base.meta.userTid)!;
+    const cap = budgetCap(
+      financeScaleFor(
+        base.competitions, userTeam.compId, userTeam.tid, base.meta.userTid, base.difficulty,
+      ),
+      userTeam.hype,
+    );
+    const over = Math.round(cap * 1.5);
+    // The excess came from a sale, which is what saleSurplus records.
+    const withBudget = withUserBudget(base, over);
+    const html = render({
+      ...withBudget,
+      teams: withBudget.teams.map((t) =>
+        t.tid === base.meta.userTid ? { ...t, saleSurplus: over - cap } : t),
+    });
+    const tile = /Next season starts with<\/div><div class="fin-stat-value[^"]*">([^<]+)</.exec(html);
+    expect(tile).not.toBeNull();
+    expect(Number(tile![1].replace(/[$,]/g, ""))).toBe(over);
+    expect(html).toContain("income won&#x27;t add to it");
   });
 
   /**
