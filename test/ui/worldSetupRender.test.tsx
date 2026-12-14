@@ -603,10 +603,11 @@ describe("the mid-save panel (God Mode's Leagues tab)", () => {
     expect(html).toContain("Strength");
     expect(html).toContain("Keep money in step with strength");
     expect(html).toContain("Strength changes take effect gradually");
-    expect(html).not.toContain("Heading here over about");
+    expect(html).not.toContain("Heading");
   });
 
   it("describes a moved strength as where the league is heading", () => {
-    expect(midSave(12, 5)).toContain("Heading here over about");
+    expect(midSave(12, 5)).toContain("Heading down here, about halfway after");
+    expect(midSave(2, 5)).toContain("Heading here over about");
   });
 });

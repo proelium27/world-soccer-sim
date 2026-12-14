@@ -34,7 +34,7 @@ function defaultAbbrev(country: string): string {
   return country.replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 3);
 }
 import { MIN_DIVISION_TEAMS } from "../../core/calendar.js";
-import { STRENGTH_EDIT_SEASONS } from "../../core/worldEdit.js";
+import { STRENGTH_FALL_HALF_SEASONS, STRENGTH_RISE_SEASONS } from "../../core/worldEdit.js";
 import {
   parseRosterFile, retargetRosterFile, type NamedRosterFile,
 } from "../../core/teams/rosterFile.js";
@@ -1000,7 +1000,9 @@ export function LeagueSettings({
         entry={entry}
         resolved={resolved}
         title={midSave ? "Next season" : undefined}
-        drifting={midSave && liveStrengthOffset !== undefined && liveStrengthOffset !== resolved.strengthOffset}
+        drift={!midSave || liveStrengthOffset === undefined || liveStrengthOffset === resolved.strengthOffset
+          ? null
+          : resolved.strengthOffset < liveStrengthOffset ? "up" : "down"}
       />
 
       <details className="gm-panel mb-3" open={tuningOpen || undefined}>
@@ -1019,8 +1021,10 @@ export function LeagueSettings({
       {midSave && (
         <div className="form-text mb-2">
           Strength changes take effect gradually. The players already here keep their ratings.
-          From next summer every club&apos;s academy brings through youngsters at the new level, so
-          the league gets there over about {STRENGTH_EDIT_SEASONS} seasons as squads turn over.
+          From next summer every club&apos;s academy brings through youngsters at the new level, and
+          the league follows as squads turn over. Made stronger, it gets there in about{" "}
+          {STRENGTH_RISE_SEASONS} seasons. Made weaker, it&apos;s about halfway after{" "}
+          {STRENGTH_FALL_HALF_SEASONS} and gets slower from there.
         </div>
       )}
       <Slider
@@ -1279,12 +1283,12 @@ function LeaguePresetPicker({
  * 14" says nothing, "about as strong as Turkey" is the question people are
  * actually asking.
  */
-function LeaguePreview({ entry, resolved, title = "What this builds", drifting = false }: {
+function LeaguePreview({ entry, resolved, title = "What this builds", drift = null }: {
   entry: WorldEntry;
   resolved: ResolvedLeagueSpec;
   title?: string;
-  /** Mid-save with the strength moved: describe where the league is heading, not where it is. */
-  drifting?: boolean;
+  /** Mid-save with the strength moved (up = stronger): describe where the league is heading, not where it is. */
+  drift?: "up" | "down" | null;
 }) {
   const sizes = [resolved.d1Teams, resolved.d2Teams, resolved.d3Teams].slice(0, resolved.divisions);
   const clubs = sizes.reduce((n, s) => n + s, 0);
@@ -1318,7 +1322,8 @@ function LeaguePreview({ entry, resolved, title = "What this builds", drifting =
     <div className="gm-panel mb-3">
       <div className="gm-panel-title">{title}</div>
       <p className="small mb-1">
-        {drifting && `Heading here over about ${STRENGTH_EDIT_SEASONS} seasons: `}
+        {drift === "up" && `Heading here over about ${STRENGTH_RISE_SEASONS} seasons: `}
+        {drift === "down" && `Heading down here, about halfway after ${STRENGTH_FALL_HALF_SEASONS} seasons: `}
         {describeStrength(resolved.strengthOffset, entry.spec.country)}
       </p>
       <p className="small mb-1">{shape}{split}</p>

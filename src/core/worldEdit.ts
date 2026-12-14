@@ -34,12 +34,17 @@ import type { StoredTeam } from "./teams/clubs.js";
 import { competitionForeignRules, type ForeignRule } from "./foreignRules.js";
 
 /**
- * Roughly how many seasons a league takes to arrive at a strength set mid-save,
- * quoted to the player (Leagues tab, Manual). A measurement, not a knob:
- * nothing reads it but the copy. See `scripts/strengthEditProbe.ts` and the
- * God Mode entry in docs/ledger/management.md.
+ * How long a league takes to arrive at a strength set mid-save, quoted to the
+ * player (Leagues tab, Manual). Measurements, not knobs: nothing reads them
+ * but the copy. Raising and lowering are not symmetric, so there are two. See
+ * `scripts/strengthEditProbe.ts` and the God Mode entry in
+ * docs/ledger/management.md.
+ *
+ * Raised: about this many seasons to get (nearly) all the way there.
  */
-export const STRENGTH_EDIT_SEASONS = 15;
+export const STRENGTH_RISE_SEASONS = 8;
+/** Lowered: about this many seasons to get halfway; it is still short after 20. */
+export const STRENGTH_FALL_HALF_SEASONS = 5;
 
 /**
  * Spec keys a mid-save edit may never move. Strength is not among them: it is
