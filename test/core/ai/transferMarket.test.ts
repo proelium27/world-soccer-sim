@@ -239,3 +239,81 @@ describe("runAITransferMarket", () => {
     expect(boughtStriker).toBe(true);
   });
 });
+
+describe("runAITransferMarket: one in-season round", () => {
+  // One regular-phase round over a third of the sellers, stamped matchday 22
+  // (deadline day), with a 17/38 wage share.
+  const ROUND_MD = 22;
+  const WAGE_SHARE = 17 / 38;
+  const roundRuns = new Map<string, { league: LeagueStore; result: ReturnType<typeof runAITransferMarket> }>();
+  function runRound(seedLog: LeagueStore["transfers"] = [], key = "plain") {
+    let run = roundRuns.get(key);
+    if (!run) {
+      const league = makeLeague(USER_TID, 7);
+      const result = runAITransferMarket(
+        league.teams, league.players, league.activeLoans, [...league.transfers, ...seedLog],
+        league.season, league.played, "winter", "regular", USER_TID, 4242,
+        league.competitions, new Set(), undefined,
+        { sellsThisRound: (tid) => tid % 3 === 0, matchday: ROUND_MD, wageShare: WAGE_SHARE },
+      );
+      run = { league, result };
+      roundRuns.set(key, run);
+    }
+    return run;
+  }
+  const newDeals = (league: LeagueStore, result: ReturnType<typeof runAITransferMarket>) =>
+    result.transfers.slice(league.transfers.length);
+
+  it("only sells from the round's own slice of clubs, and stamps the deals with its matchday", () => {
+    const { league, result } = runRound();
+    const deals = newDeals(league, result);
+    expect(deals.length).toBeGreaterThan(0);
+    for (const t of deals) {
+      expect(t.fromTid % 3).toBe(0);
+      expect(t.matchday).toBe(ROUND_MD);
+      expect(t.window).toBe("winter");
+    }
+  });
+
+  it("charges the buyer the rest of the season's wage and refunds the seller the same", () => {
+    const { league, result } = runRound();
+    const deals = newDeals(league, result);
+    const salary = new Map(league.players.map((p) => [p.pid, p.contract.salary]));
+    const before = new Map(league.teams.map((t) => [t.tid, t.budget]));
+    const after = new Map(result.teams.map((t) => [t.tid, t.budget]));
+    // Clubs that only bought once and never sold: exact charge.
+    const touched = new Map<number, number>();
+    for (const t of deals) {
+      touched.set(t.toTid, (touched.get(t.toTid) ?? 0) + 1);
+      touched.set(t.fromTid, (touched.get(t.fromTid) ?? 0) + 1);
+    }
+    let checked = 0;
+    for (const t of deals) {
+      if (touched.get(t.toTid) !== 1) continue;
+      const wage = Math.round(salary.get(t.pid)! * WAGE_SHARE);
+      expect(after.get(t.toTid)).toBe(before.get(t.toTid)! - t.fee - wage);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(0);
+    // Money is conserved between the clubs (never created; the budget ceiling
+    // can only destroy some on the way in, as in the offseason case).
+    const sumBefore = league.teams.reduce((s, t) => s + t.budget, 0);
+    const sumAfter = result.teams.reduce((s, t) => s + t.budget, 0);
+    expect(sumAfter).toBeLessThanOrEqual(sumBefore + 0.01);
+  });
+
+  it("counts the window's earlier paid moves against each club's per-window caps", () => {
+    const { league, result } = runRound();
+    const firstBuyer = newDeals(league, result)[0].toTid;
+    const otherSeller = league.teams.find((t) => t.tid !== firstBuyer && t.tid !== USER_TID)!.tid;
+    // Pretend this club already bought its full quota earlier in the window.
+    const earlier = [0, 1, 2].map((i) => ({
+      pid: -100 - i, fromTid: otherSeller, toTid: firstBuyer, fee: 1_000_000,
+      season: league.season, window: "winter" as const,
+    }));
+    const seeded = runRound(earlier, "capped");
+    const buys = newDeals({ ...seeded.league, transfers: [...seeded.league.transfers, ...earlier] }, seeded.result)
+      .filter((t) => t.toTid === firstBuyer);
+    expect(buys).toHaveLength(0);
+  });
+});

@@ -11,6 +11,7 @@ import { TOTS_SLOTS } from "../../core/awards.js";
 import { NEWS_FEED_SEASON_LIMIT } from "../../core/constants.js";
 import type { CompletedTransfer } from "../../core/transfers/negotiation.js";
 import { isFreeAgentTid } from "../../core/transfers/negotiation.js";
+import { isDeadlineDayDeal } from "../../core/ai/marketRounds.js";
 import { clubDisplayName, currency, seasonYear, transferFeeLabel } from "../format.js";
 import { Flag } from "../components/Flag.js";
 import { PlayerRefLink, usePlayerRefs } from "../components/PlayerRefLink.js";
@@ -425,7 +426,9 @@ export function NewsFeed() {
                                     ? `${t.window} window loan (${t.loanSeasons} season${t.loanSeasons > 1 ? "s" : ""})`
                                     : isFreeAgentTid(t.fromTid)
                                       ? `${t.window} window free signing`
-                                      : `${t.window} window transfer`}
+                                      : isDeadlineDayDeal(t)
+                                        ? `${t.window} deadline day transfer`
+                                        : `${t.window} window transfer`}
                               </td>
                               <td>{playerCell(t.pid)}</td>
                               <td>

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { makeLeague } from "../../helpers/league.js";
+import { acquisitionWageCharge } from "../../../src/core/transfers/negotiation.js";
 import {
   inboundOfferCandidates, currentInboundOffers, respondToAsk, setTransferListed,
   acceptInboundOffer, rejectInboundOffer, counterInboundOffer,
@@ -214,9 +215,14 @@ describe("acceptInboundOffer / rejectInboundOffer / counterInboundOffer", () => 
     const user = after.teams.find((t) => t.tid === 0)!;
     expect(buyer.roster).toContain(candidate.player.pid);
     expect(user.roster).not.toContain(candidate.player.pid);
-    expect(user.budget).toBe(userBefore + candidate.openingOffer);
-    // Winter window during the regular phase: buyer also eats the season wage.
-    expect(buyer.budget).toBe(buyerBefore - candidate.openingOffer - player.contract.salary);
+    // Winter window during the regular phase: the buyer pays his wages for the
+    // matchdays still to play and the user, who paid his whole season up front,
+    // gets that same share back.
+    const wage = acquisitionWageCharge(league, player);
+    expect(wage).toBeGreaterThan(0);
+    expect(wage).toBeLessThan(player.contract.salary);
+    expect(user.budget).toBe(userBefore + candidate.openingOffer + wage);
+    expect(buyer.budget).toBe(buyerBefore - candidate.openingOffer - wage);
     expect(after.players.find((p) => p.pid === candidate.player.pid)!.contract).toEqual(contractBefore);
     expect(after.transfers).toHaveLength(1);
     expect(after.transfers[0]).toMatchObject({

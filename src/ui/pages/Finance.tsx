@@ -233,8 +233,8 @@ export function Finance() {
   const lostToCeiling = (rawSettlement - afterSettlement) + (rawStart - startNext);
 
   // Exactly-derivable in-season cash. FEES ONLY, and the label has to say so: a
-  // mid-season signing also charges that player's season wages up front (see
-  // executeTransfer) and nothing records that charge, so calling this "spent"
+  // mid-season signing also moves the rest of that player's season wages
+  // between the clubs (see executeTransfer) and nothing records that charge, so calling this "spent"
   // would be a number the save cannot stand behind.
   const thisSeason = league.transfers.filter((t) => t.season === league.season);
   const feesIn = thisSeason

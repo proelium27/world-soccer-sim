@@ -122,12 +122,14 @@ export interface LeagueStore {
    */
   transferClauses: TransferClause[];
   /**
-   * The season whose winter AI transfer market has already run, so it fires
-   * exactly once per season no matter how the user batches matchdays. null =
-   * hasn't run this season (reset every offseason rollover). The summer
-   * market runs inside simOffseason and needs no such flag.
+   * The last in-season AI market round that has run (core/ai/marketRounds.ts):
+   * the season and the matchday it ran before. Each round fires exactly once
+   * no matter how the user batches matchdays; a marker from an earlier season
+   * counts as none. null = none yet (reset every offseason rollover). The
+   * offseason summer market runs inside simOffseason and needs no such flag.
+   * Replaced `winterMarketRunSeason` (2026-12); migrate.ts maps the old one.
    */
-  winterMarketRunSeason: number | null;
+  aiMarketLastRound: { season: number; matchday: number } | null;
   /** Final league table for every completed season, oldest first. */
   seasonHistory: SeasonHistoryEntry[];
   /** Player accomplishments (hat-tricks, standout ratings, goal milestones), all seasons, oldest first. */
@@ -549,7 +551,7 @@ export function createLeagueState(
     inboundOffers: [],
     transfers: [],
     transferClauses: [],
-    winterMarketRunSeason: null,
+    aiMarketLastRound: null,
     seasonHistory: [],
     newsEvents: [],
     retiredPlayers: [],

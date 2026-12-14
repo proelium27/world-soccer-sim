@@ -69,7 +69,7 @@ function makeLeagueStore(seed: number): LeagueStore {
     inboundOffers: [],
     transfers: [],
     transferClauses: [],
-    winterMarketRunSeason: null,
+    aiMarketLastRound: null,
     seasonHistory: [],
     newsEvents: [],
     retiredPlayers: [],
@@ -306,5 +306,42 @@ describe("simThrough", () => {
     for (const m of league.played) {
       expect(divisionByTid.get(m.home)).toBe(divisionByTid.get(m.away));
     }
+  });
+
+  it("in-season AI market rounds: each runs once, on its own matchday, however the sim is chopped up", () => {
+    const store = makeLeagueStore(42);
+    const whole = simThrough(store, { matchday: 23 }, mulberry32(900));
+
+    const rng = mulberry32(900);
+    let chunked = store;
+    for (const md of [1, 2, 5, 17, 18, 19, 21, 22, 23]) {
+      chunked = simThrough(chunked, { matchday: md }, rng);
+    }
+
+    expect(chunked.transfers).toEqual(whole.transfers);
+    expect(chunked.teams.map((t) => [t.tid, t.roster, t.budget]))
+      .toEqual(whole.teams.map((t) => [t.tid, t.roster, t.budget]));
+    expect(whole.aiMarketLastRound).toEqual({ season: store.season, matchday: TRANSFER_DEADLINE_MATCHDAY });
+
+    // Every AI deal from a round carries its round's matchday, inside its window.
+    const rounds = whole.transfers.filter((t) => t.matchday !== undefined);
+    expect(rounds.length).toBeGreaterThan(0);
+    for (const t of rounds) {
+      if (t.window === "summer") expect(t.matchday).toBeGreaterThanOrEqual(1);
+      if (t.window === "summer") expect(t.matchday).toBeLessThanOrEqual(4);
+      if (t.window === "winter") expect(t.matchday).toBeGreaterThanOrEqual(18);
+      if (t.window === "winter") expect(t.matchday).toBeLessThanOrEqual(TRANSFER_DEADLINE_MATCHDAY);
+      expect(t.fromTid).not.toBe(0);
+      expect(t.toTid).not.toBe(0);
+    }
+  });
+
+  it("in-season AI market rounds: a save whose winter rounds are all done runs no more", () => {
+    const store = makeLeagueStore(42);
+    const atDeadline = simThrough(store, { matchday: 21 }, mulberry32(901));
+    const marked = { ...atDeadline, aiMarketLastRound: { season: store.season, matchday: TRANSFER_DEADLINE_MATCHDAY } };
+    const after = simThrough(marked, { matchday: 23 }, mulberry32(902));
+    expect(after.transfers.filter((t) => t.matchday !== undefined && t.window === "winter" && t.matchday === 22))
+      .toHaveLength(0);
   });
 });

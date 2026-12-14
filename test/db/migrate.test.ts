@@ -42,7 +42,7 @@ function createEnglandOnlyLeagueState(userTid: number, rng: () => number, seed =
     inboundOffers: [],
     transfers: [],
     transferClauses: [],
-    winterMarketRunSeason: null,
+    aiMarketLastRound: null,
     seasonHistory: [],
     newsEvents: [],
     retiredPlayers: [],

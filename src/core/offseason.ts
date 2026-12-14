@@ -1439,7 +1439,7 @@ export function simOffseasonReporting(
       ...league.newsEvents,
       ...positionChangeEvents.filter((e) => !retiredPids.has(e.pid)),
     ],
-    winterMarketRunSeason: null,
+    aiMarketLastRound: null,
     // Archive the season's completed continental competitions and seed next
     // season's from the tables just decided above, plus the two routes in that
     // aren't a league finish: the reigning champions (the Cup keeps its winner

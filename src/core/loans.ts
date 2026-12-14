@@ -84,8 +84,8 @@ export function loanOutlivesContract(player: Player, startSeason: number, season
 
 /**
  * Move a player onto another club's roster for a fixed-duration loan: the
- * loanee pays a flat fee (+ any mid-season wage charge, same rule as a
- * permanent acquisition) and takes over his wages for as long as he's there,
+ * loanee pays a flat fee (+ any mid-season wage charge, refunded to the parent,
+ * same rule as a permanent acquisition) and takes over his wages for as long as he's there,
  * which falls out for free since wage charging already keys off roster
  * membership rather than contract ownership. The player's contract itself is
  * untouched and travels back to the parent club unchanged at loan end.
@@ -116,8 +116,11 @@ export function executeLoan(
         return {
           ...t,
           roster: t.roster.filter((p) => p !== pid),
+          // The parent paid his whole season up front at season start; the
+          // loanee now pays the matchdays still to play, so that share comes
+          // back (acquisitionWageCharge, same rule as a permanent move).
           budget: clampBudget(
-            t.budget + fee,
+            t.budget + fee + wageCharge,
             financeScaleFor(league.competitions, t.compId, t.tid, league.meta.userTid, league.difficulty),
             t.hype,
           ),

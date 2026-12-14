@@ -133,7 +133,12 @@ describe("requestLoan", () => {
     // Mid-season the borrower also picks up his wages on the spot, the same
     // charge a permanent signing pays (acquisitionWageCharge).
     expect(user.budget).toBe(userBefore.budget - fee - acquisitionWageCharge(league, target.player));
+    // The parent paid his whole season up front, so it gets the same wage
+    // share back along with the fee (modulo its budget ceiling).
     expect(parent.budget).toBeGreaterThan(parentBefore.budget);
+    expect(parent.budget).toBeLessThanOrEqual(
+      parentBefore.budget + fee + acquisitionWageCharge(league, target.player),
+    );
 
     const loan = after.activeLoans.find((l) => l.pid === target.player.pid)!;
     expect(loan.parentTid).toBe(target.parentTid);

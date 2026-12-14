@@ -45,6 +45,7 @@ import {
   type PlayerFilterState,
 } from "../components/PlayerFilterBar.js";
 import { ROSTER_CAP, WINDOW_TRANSFER_LIMIT } from "../../core/constants.js";
+import { isDeadlineDayDeal } from "../../core/ai/marketRounds.js";
 
 // The column sort keys the two tables share, plus each one's "as ranked"
 // sentinel: "recommended" is the shortlist's best-fit order and "rank" the
@@ -787,6 +788,11 @@ export function Transfers() {
                     <PlayerRefLink pid={t.pid} fallback={`Player ${t.pid}`} />{" "}
                     {ref && <Flag nationality={ref.nationality} />}: <ClubLink tid={t.fromTid} season={t.season} /> →{" "}
                     <ClubLink tid={t.toTid} season={t.season} /> for {currency.format(t.fee)}
+                    {t.matchday !== undefined && (
+                      <span className="text-muted small">
+                        {" "}&middot; {isDeadlineDayDeal(t) ? "deadline day" : `matchday ${t.matchday}`}
+                      </span>
+                    )}
                   </li>
                 );
               })}

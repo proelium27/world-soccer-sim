@@ -57,10 +57,11 @@ money: success payout + hype revenue − scouting spend. A brand-new club
 therefore starts with `BASE_SEASON_BUDGET × financeScale − its initial wage
 bill` (expensive squads start with less spare cash; the poorest clubs in the
 world open around £13-16M, per `scripts/genBudgetProbe.ts`), and players
-acquired mid-season (transfer buys or free-agent signings during the
-regular phase) charge their full season salary at acquisition on top of any
-fee — clubs eat the year's wages on mid-season signings. Offseason
-additions are covered by the upcoming season-start charge.
+acquired mid-season by transfer or loan charge the buyer the matchdays still
+to play on top of any fee, and the seller is refunded the same (2026-12-14;
+before that the buyer paid the full season again and the seller got nothing
+back). Mid-season free-agent signings still charge the full season salary.
+Offseason additions are covered by the upcoming season-start charge.
 
 **No AI deficits, ever.** AI clubs in this game never lose money. The base
 allocation alone exceeds the wage bill of a benchmark squad stronger than

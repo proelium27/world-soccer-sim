@@ -115,7 +115,7 @@ export function reviewSeason(input: ReviewInput): ManagerReview {
   // whenever the schedule is empty, which includes a league already sitting in
   // the offseason, so a second call would decay confidence twice, apply the same
   // delta twice and count one season as two. The winter market next door guards
-  // itself the same way with `winterMarketRunSeason`.
+  // itself the same way with `aiMarketLastRound`.
   if (manager.lastVerdict?.season === league.season) return { manager, verdict: null };
 
   const expectations = deriveExpectations(

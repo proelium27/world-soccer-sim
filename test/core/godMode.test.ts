@@ -27,7 +27,7 @@ function league(over: Partial<LeagueStore> = {}): LeagueStore {
   return {
     lid: 0, meta: { name: "L", created: 0, userTid: 0 }, competitions: [],
     teams: [], players: [], season: 3, phase: "regular", schedule: [], played: [],
-    negotiations: [], inboundOffers: [], transfers: [], winterMarketRunSeason: null,
+    negotiations: [], inboundOffers: [], transfers: [], aiMarketLastRound: null,
     seasonHistory: [], newsEvents: [], powerRankingHistory: [], activeLoans: [],
     loanListings: [], loanRejections: [], cup: null, cupHistory: [], godMode: true,
     nextPid: 1,

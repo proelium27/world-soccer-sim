@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { makeLeague } from "../../helpers/league.js";
 import {
+  acquisitionWageCharge,
   respondToOffer, reservationPrice, scoutedValue, isForSale, windowSeed,
   makeTransferOffer, acceptCounterOffer, currentNegotiations,
 } from "../../../src/core/transfers/negotiation.js";
@@ -179,9 +180,14 @@ describe("makeTransferOffer / acceptCounterOffer", () => {
     expect(user.roster).toContain(pid);
     expect(seller.roster).not.toContain(pid);
     // A mid-season (winter window = regular phase) buy charges the fee plus
-    // the player's season wages up front; the seller receives the fee only.
-    expect(user.budget).toBe(500_000_000 - reservation - player.contract.salary);
-    expect(seller.budget).toBe(sellerBefore + reservation);
+    // the player's wages for the matchdays still to play; the seller, which
+    // paid his whole season up front, gets that wage share back on top of the
+    // fee. Less than a full season, and more than nothing.
+    const wage = acquisitionWageCharge(league, player);
+    expect(wage).toBeGreaterThan(0);
+    expect(wage).toBeLessThan(player.contract.salary);
+    expect(user.budget).toBe(500_000_000 - reservation - wage);
+    expect(seller.budget).toBe(sellerBefore + reservation + wage);
     expect(after.players.find((p) => p.pid === pid)!.contract).toEqual(contractBefore);
     expect(after.transfers).toHaveLength(1);
     expect(after.transfers[0]).toMatchObject({ pid, fromTid: sellerTid, toTid: 0, fee: reservation });

@@ -10,7 +10,7 @@ import { leagueMatchData } from "./league/composites.js";
 import type { TeamMatchData } from "./league/composites.js";
 import { teamSeasonFormDelta, applySeasonForm } from "./teamSeasonForm.js";
 import {
-  TRANSFER_DEADLINE_MATCHDAY, WINTER_WINDOW_OPEN_MATCHDAY,
+  WINTER_WINDOW_OPEN_MATCHDAY,
 } from "./calendar.js";
 import { simMatchDetailed } from "../engine/matchSim.js";
 import { emptySeasonStats } from "./players/types.js";
@@ -19,6 +19,8 @@ import { applyInjuries } from "./injuries.js";
 import { superCupsPending, playSuperCups } from "./superCup/superCup.js";
 import { applySuspensions, isSuspended } from "./suspensions.js";
 import { runAITransferMarket } from "./ai/transferMarket.js";
+import { dueRoundDays, roundSeed, roundWindowOn, sellerRoundDay } from "./ai/marketRounds.js";
+import { seasonShareFrom } from "./finance/midSeasonWages.js";
 import { protectedStarPids, lastCompletedSeason } from "./transfers/protectedStars.js";
 import { runAILoanMarket } from "./loans.js";
 import { hashInts, mulberry32 } from "../engine/rng.js";
@@ -233,7 +235,7 @@ export function simThrough(
   let transfers = league.transfers;
   let clauses = league.transferClauses ?? [];
   let activeLoans = league.activeLoans;
-  let winterMarketRunSeason = league.winterMarketRunSeason;
+  let aiMarketLastRound = league.aiMarketLastRound;
   // Continental Cup for this season (null before season 2, and always set for
   // the current season by simOffseason). Knockout rounds fire on fixed league
   // matchdays inside the loop below; the state advances round by round and is
@@ -318,47 +320,56 @@ export function simThrough(
       break;
     }
 
-    // Winter transfer window: the first time this batch reaches the window's
-    // opening matchday, run the AI↔AI market once (guarded per season so it
-    // can't re-fire however the user chops up the sim). Trades here change
+    // In-season AI↔AI market rounds (core/ai/marketRounds.ts): while a window
+    // is open during the season (summer MD1-4, winter MD18-22) the AI market
+    // runs before each matchday's games over that day's slice of sellers, so
+    // the window's business arrives across its matchdays, with a double share
+    // on deadline day. Every due round runs exactly once however the user
+    // chops up the sim (`aiMarketLastRound`, with catch-up). Trades here change
     // the rosters every subsequent matchday is played with. User excluded.
-    if (
-      winterMarketRunSeason !== league.season &&
-      matchday >= WINTER_WINDOW_OPEN_MATCHDAY &&
-      matchday <= TRANSFER_DEADLINE_MATCHDAY
-    ) {
+    for (const roundDay of dueRoundDays(matchday, league.season, aiMarketLastRound)) {
+      const window = roundWindowOn(roundDay)!;
       const market = runAITransferMarket(
         currentTeams, currentPlayers, activeLoans, transfers, league.season,
-        [...league.played, ...newResults], "winter", "regular",
-        league.meta.userTid, hashInts(league.lid, league.season, 8), league.competitions,
+        [...league.played, ...newResults], window, "regular",
+        league.meta.userTid, roundSeed(league.lid, league.season, roundDay), league.competitions,
         protectedStarPids(
           lastCompletedSeason(league), currentTeams, currentPlayers,
           league.competitions, league.meta.userTid,
         ),
         { clauses, difficulty: league.difficulty },
+        {
+          sellsThisRound: (tid) => sellerRoundDay(league.lid, league.season, window, tid) === roundDay,
+          matchday: roundDay,
+          wageShare: seasonShareFrom(roundDay),
+        },
       );
       currentTeams = market.teams;
       transfers = market.transfers;
       // A sell-on the user is owed fires when the AI club he sold to moves the
-      // player on again, which is exactly what this window does.
+      // player on again, which is exactly what these rounds do.
       clauses = market.clauses;
 
-      const loanMarket = runAILoanMarket(
-        currentTeams, currentPlayers, activeLoans, transfers, league.season,
-        [...league.played, ...newResults], "winter", league.meta.userTid,
-        hashInts(league.lid, league.season, 12), league.competitions,
-      );
-      currentTeams = loanMarket.teams;
-      activeLoans = loanMarket.activeLoans;
-      transfers = loanMarket.transfers;
+      // The AI loan market still runs once per winter window, at its opening
+      // round (the summer's ran in the offseason).
+      if (window === "winter" && roundDay === WINTER_WINDOW_OPEN_MATCHDAY) {
+        const loanMarket = runAILoanMarket(
+          currentTeams, currentPlayers, activeLoans, transfers, league.season,
+          [...league.played, ...newResults], "winter", league.meta.userTid,
+          hashInts(league.lid, league.season, 12), league.competitions,
+        );
+        currentTeams = loanMarket.teams;
+        activeLoans = loanMarket.activeLoans;
+        transfers = loanMarket.transfers;
+      }
 
-      // End of the winter window: each AI club re-picks the formation that
-      // fields its strongest XI now that it has its new signings (mirrors the
-      // summer-window refresh done in simOffseason). The user's choice is left
-      // untouched. Flows into the leagueMatchData recompute below.
+      // Each AI club re-picks the formation that fields its strongest XI now
+      // that it has its new signings (mirrors the summer-window refresh done in
+      // simOffseason). The user's choice is left untouched. Flows into the
+      // leagueMatchData recompute below.
       currentTeams = assignAIFormations(currentTeams, currentPlayers, league.meta.userTid);
 
-      winterMarketRunSeason = league.season;
+      aiMarketLastRound = { season: league.season, matchday: roundDay };
     }
 
     // Recomputed every matchday (not once for the whole batch) so that
@@ -746,7 +757,7 @@ export function simThrough(
     transfers,
     transferClauses: clauses,
     activeLoans,
-    winterMarketRunSeason,
+    aiMarketLastRound,
     newsEvents: [...league.newsEvents, ...newEvents],
     powerRankingHistory: [...league.powerRankingHistory, ...newSnapshots],
     cup,

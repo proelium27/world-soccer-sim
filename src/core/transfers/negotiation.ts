@@ -6,6 +6,7 @@ import type { Competition } from "../competitions.js";
 import { transferWindowState } from "./window.js";
 import { trueTransferValue, perceivedTransferValue } from "../finance/valuation.js";
 import { clampBudget, financeScaleFor } from "../finance/budget.js";
+import { midSeasonWage, remainingSeasonShare } from "../finance/midSeasonWages.js";
 import { mulberry32 } from "../../engine/rng.js";
 import { keepsDepthFloor } from "../freeAgency.js";
 import { wouldRefuseExtension } from "../ai/breakoutRefusal.js";
@@ -78,6 +79,13 @@ export interface CompletedTransfer {
   loanSeasons?: number;
   /** True when a loaned player returns to his parent club at loan end (fee is always 0). */
   loanReturn?: boolean;
+  /**
+   * The matchday the deal was done on, for an AI↔AI deal from an in-season
+   * market round (runAITransferMarket). Absent on everything else, which is
+   * placed by its window alone (summer before matchday 1, winter at the
+   * window's opening matchday).
+   */
+  matchday?: number;
 }
 
 /**
@@ -288,20 +296,26 @@ export function respondToOffer(
 }
 
 /**
- * The wage charge a buying/signing club pays on top of any fee when adding a
- * player mid-season: wages are paid up front at each season's start, so a
- * player acquired during the regular phase charges his full season salary at
- * acquisition (clubs eat the year's wages on mid-season signings). Offseason
+ * The wage charge a buying/borrowing club pays on top of any fee when adding a
+ * player mid-season: his salary for the matchdays still to play
+ * (`remainingSeasonShare`). Wages are paid up front at each season's start, so
+ * whoever held him then has already paid the whole season; `executeTransfer`
+ * and `executeLoan` refund the seller exactly this amount, so each club pays
+ * for the matchdays he spends with it and money is conserved. Offseason
  * additions cost nothing here — the upcoming season-start charge covers them.
+ *
+ * The AI↔AI market applies the same rule (runAITransferMarket's round
+ * `wageShare`), so user and AI deals follow one rule.
  */
 export function acquisitionWageCharge(league: LeagueStore, player: Player): number {
-  return league.phase === "regular" ? player.contract.salary : 0;
+  return midSeasonWage(player.contract.salary, remainingSeasonShare(league));
 }
 
 /**
  * Move a player between clubs for a fee: rosters swap membership, the fee
  * moves buyer→seller (money is conserved), the deal is logged, and the buyer
- * additionally pays any mid-season wage charge (acquisitionWageCharge). The
+ * additionally pays any mid-season wage charge (acquisitionWageCharge), which
+ * the seller gets back since it already paid his whole season up front. The
  * player's contract travels with them untouched (contracts are never
  * negotiated).
  */
@@ -335,7 +349,10 @@ export function executeTransfer(
     delta.set(tid, (delta.get(tid) ?? 0) + amount);
   // Money is conserved: the buyer pays the whole fee, the seller keeps what is
   // left after any sell-on, and the beneficiaries take the rest.
-  add(fromTid, fee - owed);
+  // The wage share moves with him too: the seller paid his whole season up
+  // front at season start, so it gets back the part the buyer is now paying
+  // (acquisitionWageCharge). Zero in the offseason.
+  add(fromTid, fee - owed + wageCharge);
   add(toTid, -fee - wageCharge);
   for (const p of payouts) add(p.toTid, p.amount);
 

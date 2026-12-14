@@ -1,4 +1,5 @@
 import type { LeagueStore } from "../core/leagueState.js";
+import { TRANSFER_DEADLINE_MATCHDAY } from "../core/calendar.js";
 import { CLUBS, type StoredTeam } from "../core/teams/clubs.js";
 import type {
   Player, SeasonStats, RatingsSnapshot, Position, PlayerRatings, SkillKey,
@@ -98,8 +99,14 @@ function fallbackAcademyBase(tid: number): number {
 
 /** A league as it may exist in a save written before M6 added the transfer market, or before the competitions refactor. */
 type LeagueStoreAnyVersion =
-  Omit<LeagueStore, "negotiations" | "inboundOffers" | "transfers" | "winterMarketRunSeason" | "seasonHistory" | "newsEvents" | "competitions" | "activeLoans" | "loanListings" | "loanRejections" | "cup" | "cupHistory" | "domesticCups" | "domesticCupHistory" | "promotionPlayoffs" | "superCups" | "powerRankingHistory" | "godMode" | "international" | "nextPid" | "difficulty" | "aiManagedSeasons" | "manager" | "rollingCoefficients" | "progressionModel" | "nationalManager" | "watchlist" | "transferClauses"> &
-  Partial<Pick<LeagueStore, "negotiations" | "inboundOffers" | "transfers" | "winterMarketRunSeason" | "seasonHistory" | "newsEvents" | "competitions" | "activeLoans" | "loanListings" | "loanRejections" | "cup" | "cupHistory" | "domesticCups" | "domesticCupHistory" | "promotionPlayoffs" | "superCups" | "powerRankingHistory" | "godMode" | "international" | "nextPid" | "difficulty" | "aiManagedSeasons" | "manager" | "rollingCoefficients" | "progressionModel" | "nationalManager" | "watchlist" | "transferClauses">>;
+  Omit<LeagueStore, "negotiations" | "inboundOffers" | "transfers" | "aiMarketLastRound" | "seasonHistory" | "newsEvents" | "competitions" | "activeLoans" | "loanListings" | "loanRejections" | "cup" | "cupHistory" | "domesticCups" | "domesticCupHistory" | "promotionPlayoffs" | "superCups" | "powerRankingHistory" | "godMode" | "international" | "nextPid" | "difficulty" | "aiManagedSeasons" | "manager" | "rollingCoefficients" | "progressionModel" | "nationalManager" | "watchlist" | "transferClauses"> &
+  Partial<Pick<LeagueStore, "negotiations" | "inboundOffers" | "transfers" | "aiMarketLastRound" | "seasonHistory" | "newsEvents" | "competitions" | "activeLoans" | "loanListings" | "loanRejections" | "cup" | "cupHistory" | "domesticCups" | "domesticCupHistory" | "promotionPlayoffs" | "superCups" | "powerRankingHistory" | "godMode" | "international" | "nextPid" | "difficulty" | "aiManagedSeasons" | "manager" | "rollingCoefficients" | "progressionModel" | "nationalManager" | "watchlist" | "transferClauses">> & {
+    /**
+     * Retired 2026-12 for `aiMarketLastRound`: the season whose (single-batch)
+     * winter AI market had already run.
+     */
+    winterMarketRunSeason?: number | null;
+  };
 
 /** A season-stats entry as it may exist in a save written before Match Rating / xG / xGA / per-season team tracking / cards. */
 type SeasonStatsAnyVersion =
@@ -615,7 +622,13 @@ function migrateFields(league: LeagueStore): LeagueStore {
     negotiations: anyVersion.negotiations ?? [],
     inboundOffers: anyVersion.inboundOffers ?? [],
     transfers: anyVersion.transfers ?? [],
-    winterMarketRunSeason: anyVersion.winterMarketRunSeason ?? null,
+    // The winter market used to run once, as one batch; a save whose flag says
+    // it already ran this season gets every winter round marked done, so the
+    // upgrade never runs a second winter market in the same window.
+    aiMarketLastRound: anyVersion.aiMarketLastRound
+      ?? (anyVersion.winterMarketRunSeason != null
+        ? { season: anyVersion.winterMarketRunSeason, matchday: TRANSFER_DEADLINE_MATCHDAY }
+        : null),
     // Same permanent-loss story as `retirements` below: everyone who retired
     // before the archive existed was deleted without a trace, so there is
     // nothing to reconstruct. An old save starts empty and fills from its next

@@ -15,6 +15,7 @@ import { clampBudget, financeScale, financeScaleFor } from "../finance/budget.js
 import { tierOf } from "../competitions.js";
 import { keepsDepthFloor } from "../freeAgency.js";
 import { mulberry32 } from "../../engine/rng.js";
+import { midSeasonWage } from "../finance/midSeasonWages.js";
 import {
   ROSTER_CAP, ROSTER_SAFETY_FLOOR,
   AI_MARKET_MIN_VALUE, AI_MARKET_MIN_SURPLUS,
@@ -55,6 +56,23 @@ export interface AITransferResult {
 export interface ClauseContext {
   clauses: TransferClause[];
   difficulty: Difficulty | undefined;
+}
+
+/**
+ * One in-season round of a window (core/ai/marketRounds.ts). Absent = the
+ * market runs whole, exactly as before rounds existed (the offseason summer
+ * market, tests and probes).
+ */
+export interface MarketRound {
+  /** Whether this club sells in this round. Every AI club sells in exactly one round per window. */
+  sellsThisRound: (tid: number) => boolean;
+  /** The matchday this round runs before; stamped on its deals. */
+  matchday: number;
+  /**
+   * Share of a season's salary still to pay (remainingSeasonShare): the buyer
+   * pays it, the seller is refunded it. Same rule as acquisitionWageCharge.
+   */
+  wageShare: number;
 }
 
 /** One evaluation-driven deal the market has decided is worth executing. */
@@ -101,8 +119,9 @@ interface Candidate {
  *
  * @param season  the season the acquired squads will play (age/valuation basis)
  * @param played  results so far this season, for the clubs' form context
- * @param phase   "regular" charges the buyer the player's season wage on top
- *                of the fee (mid-season signings are paid up front); in the
+ * @param phase   "regular" charges the buyer the player's wage for the rest of
+ *                the season on top of the fee and refunds the seller the same
+ *                (it paid his whole season up front at season start); in the
  *                offseason the upcoming season-start charge covers wages.
  * @param protectedPids  pids that are off the market entirely this window — a
  *                top club's stars from a big season, never sold at any price
@@ -122,6 +141,8 @@ export function runAITransferMarket(
   competitions: Competition[],
   protectedPids: Set<number>,
   clauseCtx?: ClauseContext,
+  /** One in-season round of a window; absent runs the whole market at once. */
+  round?: MarketRound,
 ): AITransferResult {
   let clauses = clauseCtx?.clauses ?? [];
   const contexts = deriveLeagueContexts({ teams, players, season, played, competitions });
@@ -147,6 +168,10 @@ export function runAITransferMarket(
   const candidates: Candidate[] = [];
   for (const seller of teams) {
     if (seller.tid === userTid) continue;
+    // A round only builds deals from its own slice of sellers. Each round has
+    // its own jitter stream (marketRounds.roundSeed), so skipping a seller here
+    // shifts nothing that another round reads.
+    if (round && !round.sellsThisRound(seller.tid)) continue;
     const sellerCtx = contexts.get(seller.tid);
     if (!sellerCtx) continue;
 
@@ -275,6 +300,19 @@ export function runAITransferMarket(
   const hypeByTid = new Map(teams.map((t) => [t.tid, t.hype]));
   const buys = new Map<number, number>();
   const sells = new Map<number, number>();
+  // A round is one slice of a window, and the per-club caps are per WINDOW, so
+  // a round starts from the paid moves already logged this window (earlier
+  // rounds, the offseason summer market, the user's deals). Only for rounds:
+  // the whole-market run keeps its old behaviour, where the summer market's
+  // count never included the ceiling sweep's fee-0 moves logged before it.
+  if (round) {
+    for (const t of transfers) {
+      if (t.season !== season || t.window !== window) continue;
+      if (t.loanSeasons || t.loanReturn || t.fee <= 0 || t.fromTid < 0 || t.toTid < 0) continue;
+      buys.set(t.toTid, (buys.get(t.toTid) ?? 0) + 1);
+      sells.set(t.fromTid, (sells.get(t.fromTid) ?? 0) + 1);
+    }
+  }
   // One move per player per window. Seeded from anything already logged for
   // this window rather than starting empty, because this run is not the whole
   // window: `enforceDivisionCeilings` moves players immediately before and
@@ -327,7 +365,9 @@ export function runAITransferMarket(
     if (c.buyerValue < feeFloor) continue;
 
     const player = playerMap.get(c.pid)!;
-    const wageCharge = phase === "regular" ? player.contract.salary : 0;
+    const wageCharge = phase === "regular"
+      ? midSeasonWage(player.contract.salary, round?.wageShare ?? 1)
+      : 0;
     let fee = Math.max(
       feeFloor,
       Math.round(c.reservation + AI_MARKET_FEE_SHARE * (c.priceValue - c.reservation)),
@@ -354,8 +394,9 @@ export function runAITransferMarket(
     if (affordableFee < fee) fee = affordableFee;
     if (fee < c.reservation) continue;
 
-    // Execute: rosters swap, fee moves buyer→seller, buyer also eats any
-    // mid-season wage charge. Money is conserved between the two clubs.
+    // Execute: rosters swap, fee moves buyer→seller, buyer also pays any
+    // mid-season wage charge and the seller (which paid his whole season up
+    // front) gets that back. Money is conserved between the two clubs.
     roster.set(c.sellerTid, sellerRoster.filter((p) => p !== c.pid));
     buyerRoster.push(c.pid);
     const sellerCompId = teams.find((t) => t.tid === c.sellerTid)!.compId;
@@ -367,7 +408,7 @@ export function runAITransferMarket(
     const settled = settleClausesOnSale(clauses, c.pid, c.sellerTid, fee, season);
     clauses = settled.remaining;
     const owed = settled.payouts.reduce((sum, p) => sum + p.amount, 0);
-    budget.set(c.sellerTid, clampBudget((budget.get(c.sellerTid) ?? 0) + fee - owed, financeScale(competitions, sellerCompId), hypeByTid.get(c.sellerTid) ?? 0));
+    budget.set(c.sellerTid, clampBudget((budget.get(c.sellerTid) ?? 0) + fee - owed + wageCharge, financeScale(competitions, sellerCompId), hypeByTid.get(c.sellerTid) ?? 0));
     budget.set(c.buyerTid, (budget.get(c.buyerTid) ?? 0) - fee - wageCharge);
     for (const p of settled.payouts) {
       const beneficiary = teams.find((t) => t.tid === p.toTid);
@@ -381,7 +422,9 @@ export function runAITransferMarket(
     moved.add(c.pid);
     buys.set(c.buyerTid, (buys.get(c.buyerTid) ?? 0) + 1);
     sells.set(c.sellerTid, (sells.get(c.sellerTid) ?? 0) + 1);
-    executed.push({ pid: c.pid, fromTid: c.sellerTid, toTid: c.buyerTid, fee, season, window });
+    executed.push(round
+      ? { pid: c.pid, fromTid: c.sellerTid, toTid: c.buyerTid, fee, season, window, matchday: round.matchday }
+      : { pid: c.pid, fromTid: c.sellerTid, toTid: c.buyerTid, fee, season, window });
   }
 
   return {

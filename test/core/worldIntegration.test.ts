@@ -34,7 +34,7 @@ function buildWorldLeague(seed: number): LeagueStore {
     inboundOffers: [],
     transfers: [],
     transferClauses: [],
-    winterMarketRunSeason: null,
+    aiMarketLastRound: null,
     seasonHistory: [],
     newsEvents: [],
     retiredPlayers: [],

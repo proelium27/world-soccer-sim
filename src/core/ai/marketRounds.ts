@@ -1,0 +1,103 @@
+import { hashInts } from "../../engine/rng.js";
+import {
+  SUMMER_WINDOW_CLOSE_MATCHDAY,
+  TRANSFER_DEADLINE_MATCHDAY,
+  WINTER_WINDOW_OPEN_MATCHDAY,
+} from "../calendar.js";
+import type { TransferWindowKind } from "../transfers/window.js";
+
+/**
+ * In-season AI↔AI market rounds.
+ *
+ * While a window is open during the season (summer: matchdays 1 to
+ * SUMMER_WINDOW_CLOSE_MATCHDAY; winter: WINTER_WINDOW_OPEN_MATCHDAY to
+ * TRANSFER_DEADLINE_MATCHDAY) the AI market runs once per matchday, before that
+ * matchday's games, over a slice of the world's selling clubs. Every AI club is
+ * a seller in exactly one round of each window, so the whole window costs about
+ * one full market run (one run is ~9s on the 883-club world), and the window's
+ * business lands over its matchdays instead of all at once.
+ *
+ * Deadline day carries a double share of sellers (ROUND_WEIGHT_DEADLINE), which
+ * is where the late flurry comes from. The offseason summer market is separate
+ * and unchanged: it still runs once, over every seller, inside simOffseason.
+ */
+
+/** Weight of an ordinary round day in the seller partition. */
+export const ROUND_WEIGHT = 1;
+/** Weight of the window's last day (deadline day): a third of a winter window's sellers. */
+export const ROUND_WEIGHT_DEADLINE = 2;
+
+/** Seed tag for the in-season market's streams (the winter market has always used 8). */
+const MARKET_SEED_TAG = 8;
+/** Separate tag for the seller partition, so it never correlates with a jitter stream. */
+const PARTITION_SEED_TAG = 81;
+
+/** The matchdays on which an in-season round of this window runs, in order. */
+export function marketRoundDays(window: TransferWindowKind): number[] {
+  const [first, last] = window === "summer"
+    ? [1, SUMMER_WINDOW_CLOSE_MATCHDAY]
+    : [WINTER_WINDOW_OPEN_MATCHDAY, TRANSFER_DEADLINE_MATCHDAY];
+  const days: number[] = [];
+  for (let md = first; md <= last; md++) days.push(md);
+  return days;
+}
+
+/** The in-season window a matchday's round belongs to, or null if none runs that day. */
+export function roundWindowOn(matchday: number): TransferWindowKind | null {
+  if (matchday >= 1 && matchday <= SUMMER_WINDOW_CLOSE_MATCHDAY) return "summer";
+  if (matchday >= WINTER_WINDOW_OPEN_MATCHDAY && matchday <= TRANSFER_DEADLINE_MATCHDAY) {
+    return "winter";
+  }
+  return null;
+}
+
+/**
+ * The round day on which a club sells this window. Deterministic in
+ * (lid, season, window, tid) and drawn from its own hash, so it takes nothing
+ * from any shared stream.
+ */
+export function sellerRoundDay(
+  lid: number, season: number, window: TransferWindowKind, tid: number,
+): number {
+  const days = marketRoundDays(window);
+  const weights = days.map((_, i) => (i === days.length - 1 ? ROUND_WEIGHT_DEADLINE : ROUND_WEIGHT));
+  const total = weights.reduce((a, b) => a + b, 0);
+  let slot = hashInts(lid, season, PARTITION_SEED_TAG, window === "summer" ? 0 : 1, tid) % total;
+  for (let i = 0; i < days.length; i++) {
+    if (slot < weights[i]) return days[i];
+    slot -= weights[i];
+  }
+  return days[days.length - 1];
+}
+
+/** The jitter seed for one round's market run. */
+export function roundSeed(lid: number, season: number, matchday: number): number {
+  return hashInts(lid, season, MARKET_SEED_TAG, matchday);
+}
+
+/**
+ * Which rounds are due when a sim reaches `matchday`: every round day of that
+ * matchday's window up to and including it that hasn't run yet this season.
+ * Catch-up rather than "this matchday only", so a matchday on which no game is
+ * scheduled anywhere can never skip its round.
+ *
+ * `lastRun` is the persisted marker of the last round run (LeagueStore
+ * `aiMarketLastRound`); a marker from another season counts as none.
+ */
+export function dueRoundDays(
+  matchday: number,
+  season: number,
+  lastRun: { season: number; matchday: number } | null,
+): number[] {
+  const window = roundWindowOn(matchday);
+  if (window === null) return [];
+  const after = lastRun && lastRun.season === season ? lastRun.matchday : 0;
+  return marketRoundDays(window).filter((d) => d <= matchday && d > after);
+}
+
+/** True for a deal done in a window's last in-season round (deadline day). */
+export function isDeadlineDayDeal(t: { window: TransferWindowKind; matchday?: number }): boolean {
+  if (t.matchday === undefined) return false;
+  const days = marketRoundDays(t.window);
+  return t.matchday === days[days.length - 1];
+}
