@@ -21,7 +21,7 @@
  *    costs TERMS_LENGTH_PREMIUM.
  *
  * How far he'll come down is one hidden roll per window from the window seed
- * (salt 3; reservation price and scout value use 1 and 2), so it never touches
+ * (its own salt, TERMS_SEED_SALT), so it never touches
  * the shared rng and reopening talks can't reroll it.
  *
  * Pure. The stateful actions live in negotiation.ts beside the fee stage.
@@ -36,8 +36,13 @@ import {
   EXTENSION_LENGTH_USER_MIN, EXTENSION_LENGTH_USER_MAX,
 } from "../constants.js";
 
-/** The windowSeed salt for the flex roll (1 = reservation price, 2 = scout value). */
-export const TERMS_SEED_SALT = 3;
+/**
+ * The windowSeed salt for the flex roll. Taken: 1 reservation price, 2 scout
+ * value, 3 + 1000n recommendation jitter, 4 inbound offers, 5 loans, 7 scout
+ * commentary. Sharing one would correlate his hidden bottom line with a
+ * visible number (e.g. where he ranks in the recommended list).
+ */
+export const TERMS_SEED_SALT = 11;
 
 /** A contract offer: per-season salary (shown weekly) and length in seasons. */
 export interface TermsOffer {
@@ -88,9 +93,11 @@ export function openingDemand(
   const current = player.contract.salary;
   const base = Math.max(standard.salary, current * (1 + TERMS_MOVE_RAISE));
   const score = Math.max(TERMS_APPEAL_SCORE_MIN, Math.min(TERMS_APPEAL_SCORE_MAX, appeal));
-  const askSalary = roundSalary(Math.max(current, base * (1 - TERMS_APPEAL_WEIGHT * score)));
+  // Clamped to his current pay AFTER rounding, so rounding to the nearest
+  // $100/wk can't sneak him a pay cut.
+  const askSalary = Math.max(current, roundSalary(base * (1 - TERMS_APPEAL_WEIGHT * score)));
   const flex = TERMS_FLEX_MIN + flexRoll * (TERMS_FLEX_MAX - TERMS_FLEX_MIN);
-  const floor = Math.min(askSalary, roundSalary(Math.max(current, askSalary * (1 - flex))));
+  const floor = Math.min(askSalary, Math.max(current, roundSalary(askSalary * (1 - flex))));
   return { ask: { salary: askSalary, lengthSeasons: standard.lengthSeasons }, floor };
 }
 
@@ -106,6 +113,16 @@ export function askAt(terms: Pick<PersonalTerms, "ask">, lengthSeasons: number):
 /** The lowest salary he'll sign for at a given length. Hidden from the user. */
 export function needAt(terms: Pick<PersonalTerms, "ask" | "floor">, lengthSeasons: number): number {
   return roundSalary(terms.floor * lengthFactor(terms.ask.lengthSeasons, lengthSeasons));
+}
+
+/**
+ * How strong an offer is relative to his ask at its length. Ordered exactly as
+ * respondToTerms compares offers (ask and need scale by the same length
+ * factor), so the UI can refuse a non-improving offer without knowing the
+ * hidden floor.
+ */
+export function offerStrength(terms: Pick<PersonalTerms, "ask">, offer: TermsOffer): number {
+  return offer.salary / (terms.ask.salary * lengthFactor(terms.ask.lengthSeasons, offer.lengthSeasons));
 }
 
 export type TermsOutcome =

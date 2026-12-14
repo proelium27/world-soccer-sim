@@ -2555,7 +2555,7 @@ export function Manual() {
             costs you a little more each season you're off by. Like the club's price, his real
             bottom line is fixed for the whole window, so there's no rerolling it. When he signs,
             the fee leaves your budget, his new contract starts, and he joins your squad. In-season
-            you also pay his full season's wages up front, at his new wage. If he walks, or you do,
+            you also pay his wages for this season up front, at his new wage. If he walks, or you do,
             the whole deal is off for the rest of the window and no money changes hands. Same if
             the window shuts before you agree. Free agents and contract extensions don't work this
             way: they still sign at the standard terms with one click.

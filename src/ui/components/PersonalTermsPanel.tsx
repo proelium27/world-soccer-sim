@@ -1,8 +1,11 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useLeague } from "../context/LeagueContext.js";
 import type { TransferNegotiation } from "../../core/transfers/negotiation.js";
-import { termsWageCharge } from "../../core/transfers/negotiation.js";
-import { askAt } from "../../core/transfers/personalTerms.js";
+import {
+  termsWageCharge, termsSigningBlocked, userSpendPolicy,
+} from "../../core/transfers/negotiation.js";
+import { askAt, offerStrength } from "../../core/transfers/personalTerms.js";
+import { affordable } from "../../core/finance/debt.js";
 import { WEEKS_PER_SEASON, weeklyWage } from "../../core/contracts.js";
 import {
   EXTENSION_LENGTH_USER_MIN, EXTENSION_LENGTH_USER_MAX, TERMS_MAX_ROUNDS,
@@ -25,10 +28,9 @@ function seasons(n: number): string {
  * paid until he signs.
  */
 export function PersonalTermsPanel({
-  negotiation, budget, disabled,
+  negotiation, disabled,
 }: {
   negotiation: TransferNegotiation;
-  budget: number;
   disabled: boolean;
 }) {
   const { league, offerTermsAction, acceptTermsAction, withdrawTermsAction } = useLeague();
@@ -36,12 +38,29 @@ export function PersonalTermsPanel({
   const standing = terms.counter ?? terms.ask;
   const [length, setLength] = useState(standing.lengthSeasons);
   const [weekly, setWeekly] = useState(() => String(weeklyWage(standing.salary)));
-  if (!league) return null;
-
   const pid = negotiation.pid;
+  // Re-runs every purchase gate, which builds the world's club contexts, so
+  // only when the league changes rather than on each keystroke.
+  const blocked = useMemo(() => (league ? termsSigningBlocked(league, pid) : false), [league, pid]);
+  if (!league) return null;
+  const user = league.teams.find((t) => t.tid === league.meta.userTid);
+  const player = league.players.find((p) => p.pid === pid);
+  if (!user || !player) return null;
+
+  // The same affordability rule the signing uses, overdraft included.
+  const policy = userSpendPolicy(league, user);
+  const canCover = (s: number) =>
+    affordable(user.budget, terms.agreedFee + termsWageCharge(league, player, s), policy);
   const salary = Math.round(Number(weekly)) * WEEKS_PER_SEASON;
-  const due = (s: number) => terms.agreedFee + termsWageCharge(league, s);
-  const offerValid = weekly !== "" && Number.isFinite(salary) && salary > 0 && due(salary) <= budget;
+  const numeric = weekly !== "" && Number.isFinite(salary) && salary > 0;
+  // An offer no better than your last ends talks, so don't let one through by
+  // accident (the fee controls refuse a non-improving bid the same way).
+  const bestPrior = terms.offers.length > 0
+    ? Math.max(...terms.offers.map((o) => offerStrength(terms, o)))
+    : null;
+  const notImproving = numeric && bestPrior !== null
+    && offerStrength(terms, { salary, lengthSeasons: length }) <= bestPrior;
+  const offerValid = numeric && canCover(salary) && !notImproving;
   const roundsLeft = TERMS_MAX_ROUNDS - terms.offers.length;
   const midSeason = league.phase === "regular";
   // What he'd open at for the length currently picked, so changing the length
@@ -89,14 +108,15 @@ export function PersonalTermsPanel({
         </select>
         <button
           className="btn btn-sm btn-primary text-nowrap"
-          disabled={disabled || !offerValid}
+          disabled={disabled || blocked || !offerValid}
+          title={notImproving ? "Must improve on your last offer" : undefined}
           onClick={() => offerTermsAction(pid, salary, length)}
         >
           Offer terms
         </button>
         <button
           className="btn btn-sm btn-success text-nowrap"
-          disabled={disabled || due(standing.salary) > budget}
+          disabled={disabled || blocked || !canCover(standing.salary)}
           onClick={() => acceptTermsAction(pid)}
         >
           Sign at {formatWeeklyWage(standing.salary)}
@@ -111,11 +131,24 @@ export function PersonalTermsPanel({
       </div>
       {midSeason && (
         <small className="text-muted">
-          Signing mid-season also pays his full season's wages up front.
+          Signing mid-season also pays his wages for this season up front, at the new rate.
         </small>
       )}
-      {!offerValid && weekly !== "" && due(salary) > budget && (
+      {blocked && (
+        <small className="text-danger">
+          This deal can&apos;t go through right now. He may have moved on, or your squad, budget
+          rules or league rules won&apos;t allow it. You can walk away, or sort it and come back
+          before the window shuts.
+        </small>
+      )}
+      {!blocked && numeric && !canCover(salary) && (
         <small className="text-danger">You can&apos;t cover the fee plus those wages right now.</small>
+      )}
+      {!blocked && notImproving && (
+        <small className="text-danger">
+          Offer him more than last time, or he&apos;ll walk. A shorter or longer deal than he wants
+          needs a bit more on top.
+        </small>
       )}
     </div>
   );

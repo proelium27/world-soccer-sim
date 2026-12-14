@@ -2,10 +2,11 @@ import { describe, it, expect } from "vitest";
 import { makeLeague } from "../../helpers/league.js";
 import {
   makeTransferOffer, acceptCounterOffer, currentNegotiations, isForSale, reservationPrice,
-  offerPersonalTerms, acceptPlayerTerms, withdrawFromTerms,
+  offerPersonalTerms, acceptPlayerTerms, withdrawFromTerms, termsSigningBlocked,
 } from "../../../src/core/transfers/negotiation.js";
 import {
-  openingDemand, respondToTerms, needAt, askAt, roundSalary, type PersonalTerms,
+  openingDemand, respondToTerms, needAt, askAt, roundSalary, offerStrength, TERMS_SEED_SALT,
+  type PersonalTerms,
 } from "../../../src/core/transfers/personalTerms.js";
 import { contractTerms } from "../../../src/core/contracts.js";
 import { transferWindowState } from "../../../src/core/transfers/window.js";
@@ -95,6 +96,22 @@ describe("openingDemand", () => {
   });
 });
 
+describe("rounding and seeding", () => {
+  it("never rounds him into a pay cut", () => {
+    // $40,040/wk would round down to $40,000; a keen player at full flex.
+    const p = fakePlayer(60, 52 * 40_040);
+    const { ask, floor } = openingDemand(p, 2025, 0.5, 0.999);
+    expect(ask.salary).toBeGreaterThanOrEqual(p.contract.salary);
+    expect(floor).toBeGreaterThanOrEqual(p.contract.salary);
+  });
+
+  it("uses a windowSeed salt no other mechanism uses", () => {
+    // 1 reservation, 2 scout value, 3 + 1000n recommendations, 4 inbound, 5 loans, 7 commentary.
+    expect([1, 2, 3, 4, 5, 7]).not.toContain(TERMS_SEED_SALT);
+    expect((TERMS_SEED_SALT - 3) % 1000).not.toBe(0);
+  });
+});
+
 describe("respondToTerms", () => {
   const terms = { ask: { salary: 52 * 100_000, lengthSeasons: 3 }, floor: 52 * 90_000, offers: [] };
 
@@ -107,6 +124,14 @@ describe("respondToTerms", () => {
     expect(needAt(terms, 1)).toBe(roundSalary(terms.floor * (1 + 2 * TERMS_LENGTH_PREMIUM)));
     expect(askAt(terms, 4)).toBeGreaterThan(terms.ask.salary);
     expect(respondToTerms(terms, { salary: terms.floor, lengthSeasons: 1 }).kind).not.toBe("accepted");
+  });
+
+  it("offerStrength orders offers exactly as he judges improvement", () => {
+    const a = { salary: Math.round(terms.floor * 0.9), lengthSeasons: 3 };
+    // A shorter deal needs more, so the same wage at 1 season is weaker.
+    const b = { salary: a.salary, lengthSeasons: 1 };
+    expect(offerStrength(terms, b)).toBeLessThan(offerStrength(terms, a));
+    expect(respondToTerms({ ...terms, offers: [a] }, b).kind).toBe("walked");
   });
 
   it("walks on a way-off offer", () => {
@@ -226,13 +251,15 @@ describe("the personal-terms stage", () => {
       .not.toBe(tight);
   });
 
-  it("re-checks that the seller still has him", () => {
+  it("re-checks that the seller still has him, and says the signing is blocked", () => {
     const { league, pid, sellerTid } = atTerms();
+    expect(termsSigningBlocked(league, pid)).toBe(false);
     const gone: LeagueStore = {
       ...league,
       teams: league.teams.map((t) => (t.tid === sellerTid ? { ...t, roster: t.roster.filter((p) => p !== pid) } : t)),
     };
     expect(acceptPlayerTerms(gone, pid)).toBe(gone);
+    expect(termsSigningBlocked(gone, pid)).toBe(true);
   });
 
   it("add-ons agreed with the club attach only when he signs", () => {

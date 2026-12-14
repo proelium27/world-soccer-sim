@@ -120,7 +120,7 @@ function NegotiationControls({
     return (
       <PersonalTermsPanel
         key={negotiation.terms.offers.length}
-        negotiation={negotiation} budget={budget} disabled={disabled}
+        negotiation={negotiation} disabled={disabled}
       />
     );
   }

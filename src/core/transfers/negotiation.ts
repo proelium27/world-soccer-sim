@@ -316,7 +316,7 @@ export function acquisitionWageCharge(league: LeagueStore, player: Player): numb
  * additionally pays any mid-season wage charge (acquisitionWageCharge). The
  * player's contract travels with them untouched: an AI deal or a sale never
  * renegotiates it, and the user's purchases stamp the agreed personal terms on
- * before calling this (completePurchase).
+ * AFTER this returns (completePurchase), so it always sees his old contract.
  */
 export function executeTransfer(
   league: LeagueStore,
@@ -412,6 +412,22 @@ function upsertNegotiation(
   return [...rest, negotiation];
 }
 
+/**
+ * The user's club's spending policy this season: how far into its overdraft it
+ * may go, and whether it is under a registration embargo. Exported so the
+ * Transfers page judges affordability by the same rule the actions do.
+ */
+export function userSpendPolicy(league: LeagueStore, user: StoredTeam): ReturnType<typeof spendPolicy> {
+  return spendPolicy(
+    league.debtSanctions,
+    league.season,
+    user.tid,
+    financeScaleFor(
+      league.competitions, user.compId, user.tid, league.meta.userTid, league.difficulty,
+    ),
+  );
+}
+
 /** Everything a user purchase is checked against, resolved once per action. */
 interface PurchaseContext {
   ws: Extract<ReturnType<typeof transferWindowState>, { open: true }>;
@@ -459,14 +475,7 @@ function purchaseContext(
 
   // A registration embargo stops the deal outright, whatever the price — that
   // is the point of it, and it is why it is asked separately from the budget.
-  const policy = spendPolicy(
-    league.debtSanctions,
-    league.season,
-    user.tid,
-    financeScaleFor(
-      league.competitions, user.compId, user.tid, league.meta.userTid, league.difficulty,
-    ),
-  );
+  const policy = userSpendPolicy(league, user);
   if (policy.embargoed) return null;
 
   const playerMap = new Map(league.players.map((p) => [p.pid, p]));
@@ -630,18 +639,19 @@ export function acceptCounterOffer(
   // only make the deal more attractive to him, never less — to pay less cash
   // instead, make a fresh offer with the add-ons on it.
   if (!clausesAreValid(clauses, negotiation.counter)) return league;
-  if (negotiation.counter + wageCharge > ctx.user.budget) return league;
+  if (!affordable(ctx.user.budget, negotiation.counter + wageCharge, ctx.policy)) return league;
 
   const agreed = openTerms(league, ctx, negotiation, negotiation.counter, clauses);
   return { ...league, negotiations: upsertNegotiation(league, agreed) };
 }
 
 /**
- * The wage charged at signing for a mid-season purchase on the agreed terms
- * (acquisitionWageCharge, at the NEW salary rather than his old one).
+ * The wage charged at signing on the agreed terms: acquisitionWageCharge, at
+ * his NEW salary rather than his old one. Delegates rather than duplicating
+ * the rule, so any change to how a mid-season wage is charged applies here too.
  */
-export function termsWageCharge(league: Pick<LeagueStore, "phase">, salary: number): number {
-  return league.phase === "regular" ? salary : 0;
+export function termsWageCharge(league: LeagueStore, player: Player, salary: number): number {
+  return acquisitionWageCharge(league, { ...player, contract: { ...player.contract, salary } });
 }
 
 /** The negotiation for `pid` in the open window, if it is at the personal-terms stage. */
@@ -668,7 +678,7 @@ function signingContext(
 ): PurchaseContext | null {
   const ctx = purchaseContext(league, negotiation.pid, negotiation.sellerTid);
   if (!ctx || !negotiation.terms) return null;
-  const due = negotiation.terms.agreedFee + termsWageCharge(league, offer.salary);
+  const due = negotiation.terms.agreedFee + termsWageCharge(league, ctx.player, offer.salary);
   if (!affordable(ctx.user.budget, due, ctx.policy)) return null;
   return ctx;
 }
@@ -682,19 +692,33 @@ function completePurchase(
   const terms = negotiation.terms!;
   const pid = negotiation.pid;
   const signed: TransferNegotiation = { ...negotiation, status: "accepted" };
-  const withContract: LeagueStore = {
-    ...league,
-    negotiations: upsertNegotiation(league, signed),
-    players: league.players.map((p) =>
+  // The deal executes on his OLD contract and the new one is stamped on after,
+  // so anything executeTransfer reads off the player sees what the seller was
+  // actually paying him. The buyer's wage charge is passed in at the new salary.
+  const moved = executeTransfer(
+    { ...league, negotiations: upsertNegotiation(league, signed) },
+    pid, ctx.seller.tid, ctx.user.tid, terms.agreedFee,
+    termsWageCharge(league, ctx.player, offer.salary), ctx.ws.season, ctx.ws.window, terms.clauses,
+  );
+  return {
+    ...moved,
+    players: moved.players.map((p) =>
       p.pid === pid
         ? { ...p, contract: { salary: offer.salary, expiresSeason: league.season + offer.lengthSeasons } }
         : p,
     ),
   };
-  return executeTransfer(
-    withContract, pid, ctx.seller.tid, ctx.user.tid, terms.agreedFee,
-    termsWageCharge(league, offer.salary), ctx.ws.season, ctx.ws.window, terms.clauses,
-  );
+}
+
+/**
+ * True while talks are at personal terms but the signing can't go through as
+ * things stand (he's been sold or loaned elsewhere, your squad is full, an
+ * embargo, league rules, he has gone off the idea). The actions no-op in that
+ * state, so the page says so instead of offering buttons that do nothing.
+ */
+export function termsSigningBlocked(league: LeagueStore, pid: number): boolean {
+  const negotiation = termsNegotiation(league, pid);
+  return negotiation !== null && purchaseContext(league, pid, negotiation.sellerTid) === null;
 }
 
 /**
