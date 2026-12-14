@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { makeLeague } from "../../helpers/league.js";
 import {
   respondToOffer, reservationPrice, scoutedValue, isForSale, windowSeed,
-  makeTransferOffer, acceptCounterOffer, currentNegotiations, acceptPlayerTerms,
+  makeTransferOffer, acceptCounterOffer, currentNegotiations, acceptPlayerTerms, userSpendPolicy,
 } from "../../../src/core/transfers/negotiation.js";
 import { transferWindowState } from "../../../src/core/transfers/window.js";
 import { trueTransferValue } from "../../../src/core/finance/valuation.js";
@@ -371,13 +371,24 @@ describe("makeTransferOffer / acceptCounterOffer", () => {
 
     const countered = makeTransferOffer(league, pid, Math.round(reservation * 0.8));
     const negotiation = currentNegotiations(countered)[0];
+    // Under the counter even after the club's overdraft, which accepting a
+    // counter honours exactly like a fresh offer does.
+    const minBalance = userSpendPolicy(countered, countered.teams.find((t) => t.tid === 0)!).minBalance;
     const broke = {
       ...countered,
       teams: countered.teams.map((t) =>
-        t.tid === 0 ? { ...t, budget: negotiation.counter! - 1 } : t,
+        t.tid === 0 ? { ...t, budget: minBalance + negotiation.counter! - 1 } : t,
       ),
     };
     expect(acceptCounterOffer(broke, pid)).toBe(broke);
+    // ...while within the overdraft it goes through to personal terms.
+    const onCredit = {
+      ...countered,
+      teams: countered.teams.map((t) =>
+        t.tid === 0 ? { ...t, budget: minBalance + negotiation.counter! + player.contract.salary } : t,
+      ),
+    };
+    expect(currentNegotiations(acceptCounterOffer(onCredit, pid))[0].status).toBe("terms");
   });
 });
 
