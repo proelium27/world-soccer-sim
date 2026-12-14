@@ -8,7 +8,7 @@ import {
   triggerProbability, settleBonuses, payoutDeltas, suggestedBonuses,
 } from "../../../src/core/transfers/clauses.js";
 import {
-  executeTransfer, makeTransferOffer, reservationPrice,
+  executeTransfer, makeTransferOffer, acceptPlayerTerms, reservationPrice,
 } from "../../../src/core/transfers/negotiation.js";
 import {
   inboundOfferCandidates, acceptInboundOffer, buyerAcceptsClauses,
@@ -459,10 +459,10 @@ describe("negotiating with add-ons", () => {
     expect(target).toBeDefined();
     const res = reservationPrice(league.lid, ws.season, ws.window, target!);
 
-    const plain = makeTransferOffer(league, target!.pid, res);
-    const withClause = makeTransferOffer(
+    const plain = acceptPlayerTerms(makeTransferOffer(league, target!.pid, res), target!.pid);
+    const withClause = acceptPlayerTerms(makeTransferOffer(
       league, target!.pid, res, [{ kind: "sellOn", share: 0.3 }],
-    );
+    ), target!.pid);
 
     expect(plain.transfers.length).toBe(league.transfers.length + 1);
     expect(withClause.transfers.length).toBe(league.transfers.length + 1);
@@ -493,7 +493,7 @@ describe("negotiating with add-ons", () => {
     const short = res - Math.round(value / 2);
     expect(makeTransferOffer(league, target.pid, short).transfers.length)
       .toBe(league.transfers.length);
-    const done = makeTransferOffer(league, target.pid, short, clauses);
+    const done = acceptPlayerTerms(makeTransferOffer(league, target.pid, short, clauses), target.pid);
     expect(done.transfers.length).toBe(league.transfers.length + 1);
     // ...and you still pay only the cash you bid.
     expect(done.transfers.at(-1)!.fee).toBe(short);

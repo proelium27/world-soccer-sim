@@ -2735,6 +2735,47 @@ export const COUNTER_PADDING_DECAY = 0.5;
 export const NEGOTIATION_MAX_ROUNDS = 5;
 
 /**
+ * Personal terms (core/transfers/personalTerms.ts): once the user agrees a fee,
+ * the player names his wage. The user's purchases only; AI deals, free agents
+ * and extensions stay one-button.
+ *
+ * His opening ask starts from the standard rate (seasonSalaryForOvr), but a
+ * player doesn't move clubs for less than he earns, so it is at least his
+ * current salary plus TERMS_MOVE_RAISE.
+ */
+export const TERMS_MOVE_RAISE = 0.1;
+/**
+ * How much his view of the club (appealScore) moves the ask: the ask is scaled
+ * by `1 - TERMS_APPEAL_WEIGHT * score`, with the score clamped to the range
+ * below. A keen player asks less, a lukewarm one more. Reluctant players never
+ * reach terms (playerChoice.reluctant turns the bid down first).
+ */
+export const TERMS_APPEAL_WEIGHT = 0.4;
+export const TERMS_APPEAL_SCORE_MIN = -0.3;
+export const TERMS_APPEAL_SCORE_MAX = 0.5;
+/**
+ * How far below his ask he'll really go: a hidden fraction rolled once per
+ * window (windowSeed salt 3), so probing can't reroll it. Never below his
+ * current salary.
+ */
+export const TERMS_FLEX_MIN = 0.05;
+export const TERMS_FLEX_MAX = 0.15;
+/** Each season a contract runs off his preferred length raises what he needs by this much. */
+export const TERMS_LENGTH_PREMIUM = 0.05;
+/** A wage below this fraction of what he needs ends talks outright. */
+export const TERMS_LOWBALL_FACTOR = 0.8;
+/** He walks after this many wage offers without agreement. */
+export const TERMS_MAX_ROUNDS = 3;
+/**
+ * His counter keeps this share of the gap between his ask and what he really
+ * needs, compounding each round (half, then a quarter), so every counter visibly
+ * moves toward you without ever naming his bottom line. A fixed percentage over
+ * the floor didn't work: with only 5-15% flex it usually sat above his ask and
+ * the first counter repeated the ask unchanged.
+ */
+export const TERMS_COUNTER_GAP_SHARE = 0.5;
+
+/**
  * Incoming Offers scout commentary: the scout's read on a buyer's offer
  * relative to the player's (scouting-noised) value to the user's own club.
  * At/above GOOD_RATIO the offer clears our valuation outright ("take it");
@@ -2773,8 +2814,9 @@ export const RECOMMENDED_NOISE_OVR_SCALE = 10;
 export const RECOMMENDED_MAX_PER_POSITION = 2;
 
 /**
- * One-button contract terms (design: contracts are never negotiated — one
- * "extend"/"sign" button shows the weekly wage and length). Length is
+ * One-button contract terms (extensions and free signings are never
+ * negotiated — one "extend"/"sign" button shows the weekly wage and length;
+ * only a transfer purchase goes through personal terms, personalTerms.ts). Length is
  * deterministic by age so the button can state exactly what it does.
  */
 export const EXTENSION_LENGTH_YOUNG = 3;

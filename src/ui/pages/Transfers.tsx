@@ -25,6 +25,7 @@ import { WatchToggle } from "../components/WatchToggle.js";
 import { Flag } from "../components/Flag.js";
 import { OfferAmountInput } from "../components/OfferAmountInput.js";
 import { ClauseEditor } from "../components/ClauseEditor.js";
+import { PersonalTermsPanel } from "../components/PersonalTermsPanel.js";
 import type { ProposedClause } from "../../core/transfers/clauses.js";
 import { clausesAreValid } from "../../core/transfers/clauses.js";
 import { PlayerRatingsTooltip } from "../components/PlayerRatingsTooltip.js";
@@ -108,7 +109,20 @@ function NegotiationControls({
     return <span className="text-success">Transferred</span>;
   }
   if (negotiation?.status === "collapsed") {
+    // Talks that died at personal terms were the player's call (or yours), not the club's.
+    if (negotiation.terms) {
+      return <span className="text-danger">No agreement on personal terms. The deal is off for this window.</span>;
+    }
     return <span className="text-danger">{talksCollapsedMessage(pid)}</span>;
+  }
+  if (negotiation?.status === "terms" && negotiation.terms) {
+    // Keyed by round so the wage box resets to his latest counter after each offer.
+    return (
+      <PersonalTermsPanel
+        key={negotiation.terms.offers.length}
+        negotiation={negotiation} budget={budget} disabled={disabled}
+      />
+    );
   }
 
   const lastOffer = negotiation?.offers.at(-1);

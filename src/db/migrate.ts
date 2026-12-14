@@ -612,7 +612,15 @@ function migrateFields(league: LeagueStore): LeagueStore {
           : { home: [], away: [], events: [] },
       };
     }),
-    negotiations: anyVersion.negotiations ?? [],
+    // Personal terms (personalTerms.ts) added status "terms" and an optional
+    // `terms` record. Saves from before it simply have neither, and an "open"
+    // fee talk carries on into terms when the club accepts. A "terms" record
+    // missing its data can never be signed safely, so it reads as dead talks.
+    negotiations: (anyVersion.negotiations ?? []).map((n) =>
+      n.status === "terms" && !(n.terms && Array.isArray(n.terms.offers) && n.terms.ask)
+        ? { ...n, status: "collapsed" as const }
+        : n,
+    ),
     inboundOffers: anyVersion.inboundOffers ?? [],
     transfers: anyVersion.transfers ?? [],
     winterMarketRunSeason: anyVersion.winterMarketRunSeason ?? null,

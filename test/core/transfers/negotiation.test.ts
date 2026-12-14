@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { makeLeague } from "../../helpers/league.js";
 import {
   respondToOffer, reservationPrice, scoutedValue, isForSale, windowSeed,
-  makeTransferOffer, acceptCounterOffer, currentNegotiations,
+  makeTransferOffer, acceptCounterOffer, currentNegotiations, acceptPlayerTerms,
 } from "../../../src/core/transfers/negotiation.js";
 import { transferWindowState } from "../../../src/core/transfers/window.js";
 import { trueTransferValue } from "../../../src/core/finance/valuation.js";
@@ -164,25 +164,34 @@ describe("isForSale", () => {
 });
 
 describe("makeTransferOffer / acceptCounterOffer", () => {
-  it("executes an accepted offer: rosters swap, fee moves to the seller, contract survives", () => {
+  it("executes an accepted offer once he signs: rosters swap, fee moves to the seller, his new contract applies", () => {
     const league = windowLeague();
     const { pid, sellerTid } = firstTarget(league);
     const player = league.players.find((p) => p.pid === pid)!;
     const reservation = reservationPrice(league.lid, league.season, "winter", player);
     const sellerBefore = league.teams.find((t) => t.tid === sellerTid)!.budget;
-    const contractBefore = { ...player.contract };
 
-    const after = makeTransferOffer(league, pid, reservation);
+    // The club accepting the fee moves nothing: talks go to personal terms.
+    const agreed = makeTransferOffer(league, pid, reservation);
+    expect(agreed.teams).toBe(league.teams);
+    expect(agreed.transfers).toHaveLength(0);
+    const terms = currentNegotiations(agreed)[0].terms!;
+    expect(currentNegotiations(agreed)[0].status).toBe("terms");
+    expect(terms.agreedFee).toBe(reservation);
+
+    const after = acceptPlayerTerms(agreed, pid);
 
     const user = after.teams.find((t) => t.tid === 0)!;
     const seller = after.teams.find((t) => t.tid === sellerTid)!;
     expect(user.roster).toContain(pid);
     expect(seller.roster).not.toContain(pid);
     // A mid-season (winter window = regular phase) buy charges the fee plus
-    // the player's season wages up front; the seller receives the fee only.
-    expect(user.budget).toBe(500_000_000 - reservation - player.contract.salary);
+    // the player's NEW season wages up front; the seller receives the fee only.
+    expect(user.budget).toBe(500_000_000 - reservation - terms.ask.salary);
     expect(seller.budget).toBe(sellerBefore + reservation);
-    expect(after.players.find((p) => p.pid === pid)!.contract).toEqual(contractBefore);
+    expect(after.players.find((p) => p.pid === pid)!.contract).toEqual({
+      salary: terms.ask.salary, expiresSeason: league.season + terms.ask.lengthSeasons,
+    });
     expect(after.transfers).toHaveLength(1);
     expect(after.transfers[0]).toMatchObject({ pid, fromTid: sellerTid, toTid: 0, fee: reservation });
     expect(currentNegotiations(after)[0]).toMatchObject({ pid, status: "accepted" });
@@ -199,7 +208,7 @@ describe("makeTransferOffer / acceptCounterOffer", () => {
     expect(negotiation).toMatchObject({ pid, status: "open" });
     expect(negotiation.counter).toBeGreaterThan(reservation);
 
-    const done = acceptCounterOffer(countered, pid);
+    const done = acceptPlayerTerms(acceptCounterOffer(countered, pid), pid);
     expect(done.teams.find((t) => t.tid === 0)!.roster).toContain(pid);
     expect(done.transfers[0].fee).toBe(negotiation.counter);
   });
@@ -303,7 +312,7 @@ describe("makeTransferOffer / acceptCounterOffer", () => {
 
     const testLeague = { ...league, teams, players };
     const reservation = reservationPrice(testLeague.lid, testLeague.season, "winter", star);
-    const after = makeTransferOffer(testLeague, target.pid, reservation);
+    const after = acceptPlayerTerms(makeTransferOffer(testLeague, target.pid, reservation), target.pid);
 
     const user = after.teams.find((t) => t.tid === 0)!;
     expect(user.roster).toContain(target.pid);
@@ -406,7 +415,7 @@ describe("the summer window across the season rollover", () => {
     };
     expect(currentNegotiations(advanced)).toEqual([negotiation]);
 
-    const done = acceptCounterOffer(advanced, pid);
+    const done = acceptPlayerTerms(acceptCounterOffer(advanced, pid), pid);
     expect(done.teams.find((t) => t.tid === 0)!.roster).toContain(pid);
     expect(done.transfers[0].fee).toBe(negotiation.counter);
     // The completed deal is attributed to the same window identity.

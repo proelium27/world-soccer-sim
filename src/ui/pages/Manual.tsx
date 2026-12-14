@@ -566,7 +566,7 @@ export function Manual() {
             <li><strong>Season Preview</strong>. A snapshot of how the offseason shook out: the league's top 10 highest-rated players, top 10 highest-rated teams (both by OVR), the top 10 biggest transfers from the summer window ranked by fee, and who <a href="#development">retired</a>. It opens automatically the moment you advance past a season, with a link through to Awards.</li>
             <li><strong>News Feed</strong>. Transfers and player accomplishments woven into one timeline per season, with club and season filters, and your club's items highlighted. It opens on the latest season that has any news in it, and the season dropdown takes you back through the rest. It's filtered by how much the story has to do with you, because the world has dozens of leagues across two continents and reporting all of them equally buries you in news about clubs you'll never play. Your own club is always in, whatever it did: every transfer, loan, loan return and free signing, and every accomplishment. Your league is next: every deal (loans included) and every accomplishment in it. From the rest of the world you only get the big stories: a four-goal haul, a 100th career goal, a 35-goal season, the standout performance of the matchday, the Ballon d'Or, the World Team of the Year, Goalkeeper and Defender of the Year, and transfers over $40M. Accomplishments themselves are hat-tricks, one standout performance a matchday, career goal milestones at 50 and then every 50, season goal milestones at 25 and then every 5, and position changes for established players. <strong>Trophies and end-of-season awards land in the feed too</strong>, at the bottom of the season they belong to. Trophies first: who won the Continental Cup and the Continental Shield, and who won the World Cup and each confederation cup, with the final score. Then the honours: anything one of your players wins, plus your league's Player of the Season, Golden Boot and Team of the Season. All of it comes straight off the same records the Awards and cup pages read, so old saves show every trophy and honour they ever handed out, right back to season 1. Last of all comes what it changed: <strong>countries winning and losing Continental Cup places</strong>, saying which way the places went and what the counts went from and to. Those are always reported, wherever they happen, because a place changes hands well under once a season across the whole world and when it does it reshapes the competition everyone plays in. They're worked out from the cups your save already has on record too, so an old dynasty shows every place it ever won or lost. Trophies also reach your dashboard's news panel the moment they're won, and an honour won by one of your own players sits there until the new season kicks off.</li>
             <li><strong>Roster</strong>. Your squad: your Starting XI on a pitch view (with an optional Depth Chart overlay), a stats table for the XI, and a bench table (both with ratings, ages, contracts, and season stats, and goalkeepers also show goals against and xG against). Drag a bench player onto a pitch slot to swap him into the XI, drag one starter onto another to switch their positions, extend contracts, or release players.</li>
-            <li><strong>Transfers</strong>. Recommended targets you can actually afford, plus a search across every player in the world, and your live negotiations. Make offers, read counter-offers, close deals. Both tables carry the view switch described below.</li>
+            <li><strong>Transfers</strong>. Recommended targets you can actually afford, plus a search across every player in the world, and your live negotiations. Make offers, read counter-offers, agree personal terms with the player, close deals. Both tables carry the view switch described below.</li>
             <li><strong>Watchlist</strong>. Players you&apos;ve starred to keep an eye on. Click the star beside anyone&apos;s name (on his profile, in the transfer search, on the Free Agents list or on the Academy page) and he shows up here with his club, this season&apos;s form, his wage, when his contract runs out, what your scouts think he&apos;s worth, and whether his club would entertain an offer at all. It&apos;s a shortlist and nothing more: watching a player doesn&apos;t scout him, doesn&apos;t tell his club anything, and doesn&apos;t change what he costs. Everything on it is worked out fresh each time you open it, so a name you starred three seasons ago shows the club he&apos;s at today at today&apos;s price. He drops off on his own if he retires.</li>
             <li><strong>Incoming Offers</strong>. AI clubs bidding for <em>your</em> players. Accept, reject, or counter to push the fee upward.</li>
             <li><strong>Loans</strong>. List your own players for a fixed-length loan, look over AI clubs' incoming loan offers, borrow other clubs' young players, and keep track of who's out on loan and who you have in.</li>
@@ -2539,8 +2539,26 @@ export function Manual() {
             can't reopen talks hoping they're in a better mood. Offer way below it and they hang up
             for the rest of the window. Offer low-but-believable and they counter above their true
             price, giving up a little less each round. Repeat an offer they already rejected, or drag
-            it past five rounds, and talks are over. Meet the price and the deal goes through on the
-            spot: fee out of your budget, player on your roster.
+            it past five rounds, and talks are over. Meet the price and the fee is agreed, but
+            nothing has been paid yet.
+          </p>
+          <p>
+            <strong>Personal terms.</strong> Once the club says yes, the player names his wage and
+            how long he wants to sign for, and you have to agree a contract with him before the
+            deal happens. He won't move for a pay cut, so he starts out asking for a bit more than
+            he earns now, or for the going rate for a player of his level if that's higher. How much
+            he likes your club matters too: a player who's keen on joining asks for less, and one
+            who's only lukewarm asks for more. Offer him a weekly wage and a contract of 1 to 4
+            seasons. He signs if it's enough, counters if it's close, and gets a little easier to
+            please each round, but he only hears three offers, and a lowball or an offer that
+            doesn't improve on your last ends things on the spot. Going off the length he wants
+            costs you a little more each season you're off by. Like the club's price, his real
+            bottom line is fixed for the whole window, so there's no rerolling it. When he signs,
+            the fee leaves your budget, his new contract starts, and he joins your squad. In-season
+            you also pay his full season's wages up front, at his new wage. If he walks, or you do,
+            the whole deal is off for the rest of the window and no money changes hands. Same if
+            the window shuts before you agree. Free agents and contract extensions don't work this
+            way: they still sign at the standard terms with one click.
           </p>
           <p>
             <strong>Search all players.</strong> Under the recommended list is a search panel that

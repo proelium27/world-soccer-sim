@@ -26,7 +26,10 @@ import { setAcademyDecision, type AcademyChoice } from "../../core/academyPipeli
 import { scoutDirectionsOf, type ScoutDirections } from "../../core/scouting/scoutDirections.js";
 import { clampScoutingSpend } from "../../core/finance/scouting.js";
 import type { ProposedClause } from "../../core/transfers/clauses.js";
-import { makeTransferOffer, acceptCounterOffer, FREE_AGENT_TID } from "../../core/transfers/negotiation.js";
+import {
+  makeTransferOffer, acceptCounterOffer, offerPersonalTerms, acceptPlayerTerms, withdrawFromTerms,
+  FREE_AGENT_TID,
+} from "../../core/transfers/negotiation.js";
 import { freeAgentSigningWindow } from "../../core/transfers/window.js";
 import {
   acceptInboundOffer, rejectInboundOffer, counterInboundOffer, setTransferListed,
@@ -155,6 +158,12 @@ interface LeagueContextValue {
   setScoutingSpendAction: (spend: number) => Promise<void>;
   makeOfferAction: (pid: number, amount: number, clauses?: ProposedClause[]) => Promise<void>;
   acceptCounterAction: (pid: number, clauses?: ProposedClause[]) => Promise<void>;
+  /** Personal terms after an agreed fee: offer a per-season salary and length. */
+  offerTermsAction: (pid: number, salary: number, lengthSeasons: number) => Promise<void>;
+  /** Sign him on his own current terms (his counter, else his ask). */
+  acceptTermsAction: (pid: number) => Promise<void>;
+  /** Walk away from personal terms; the deal is dead for the window. */
+  withdrawTermsAction: (pid: number) => Promise<void>;
   acceptInboundOfferAction: (pid: number, clauses?: ProposedClause[]) => Promise<void>;
   rejectInboundOfferAction: (pid: number) => Promise<void>;
   counterInboundOfferAction: (pid: number, amount: number, clauses?: ProposedClause[]) => Promise<void>;
@@ -834,6 +843,18 @@ export function LeagueProvider({ children }: { children: ReactNode }) {
 
   const acceptCounterAction = useCallback((pid: number, clauses: ProposedClause[] = []) => mutate(
     (l) => acceptCounterOffer(l, pid, clauses),
+  ), [mutate]);
+
+  const offerTermsAction = useCallback((pid: number, salary: number, lengthSeasons: number) => mutate(
+    (l) => offerPersonalTerms(l, pid, salary, lengthSeasons),
+  ), [mutate]);
+
+  const acceptTermsAction = useCallback((pid: number) => mutate(
+    (l) => acceptPlayerTerms(l, pid),
+  ), [mutate]);
+
+  const withdrawTermsAction = useCallback((pid: number) => mutate(
+    (l) => withdrawFromTerms(l, pid),
   ), [mutate]);
 
   const acceptInboundOfferAction = useCallback((pid: number, clauses: ProposedClause[] = []) => mutate(
@@ -1560,6 +1581,9 @@ export function LeagueProvider({ children }: { children: ReactNode }) {
     setScoutingSpendAction,
     makeOfferAction,
     acceptCounterAction,
+    offerTermsAction,
+    acceptTermsAction,
+    withdrawTermsAction,
     acceptInboundOfferAction,
     rejectInboundOfferAction,
     counterInboundOfferAction,
@@ -1616,7 +1640,8 @@ export function LeagueProvider({ children }: { children: ReactNode }) {
     setScoutDirectionsAction,
     promoteFromAcademyAction,
     releaseAcademyPlayerAction, setAcademyDecisionAction, extendAcademyContractAction, setScoutingSpendAction,
-    makeOfferAction, acceptCounterAction, acceptInboundOfferAction,
+    makeOfferAction, acceptCounterAction, offerTermsAction, acceptTermsAction, withdrawTermsAction,
+    acceptInboundOfferAction,
     rejectInboundOfferAction, counterInboundOfferAction, extendContractAction,
     extendAllContractsAction,
     listPlayerForLoanAction, unlistPlayerForLoanAction, acceptLoanOfferAction,
