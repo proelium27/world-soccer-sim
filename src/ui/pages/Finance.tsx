@@ -202,8 +202,9 @@ export function Finance() {
   const wages = wageBill([...userTeam.roster, ...userTeam.academyRoster], salaryMap);
 
   // The savings ceiling, surfaced because it is the one mechanic on this page
-  // that DESTROYS money silently: clampBudget caps every credit, so a club
-  // banking past its cap simply never receives the excess and nothing says so.
+  // that can refuse money silently. For the user's club (capCredit) it caps
+  // income only: sale receipts skip it, and a balance already above the line
+  // is never cut back down, so capUsed can read over 100%.
   const cap = budgetCap(scale, userTeam.hype);
   const capUsed = cap > 0 ? Math.max(0, userTeam.budget) / cap : 0;
 
@@ -222,9 +223,9 @@ export function Finance() {
   // ceiling we can't know yet), and the wage line is next season's roster,
   // after retirements, expiries and youth intake.
   const afterSettlement = settleSeasonEnd(
-    userTeam.budget, rank, userTeam.hype, userTeam.scoutingSpend, scale, divisionSize,
+    userTeam.budget, rank, userTeam.hype, userTeam.scoutingSpend, scale, divisionSize, true,
   );
-  const startNext = chargeSeasonStart(afterSettlement, wages, scale, userTeam.hype);
+  const startNext = chargeSeasonStart(afterSettlement, wages, scale, userTeam.hype, true);
   const rawSettlement =
     userTeam.budget + revenue.successPayout + revenue.hypeRevenue - userTeam.scoutingSpend;
   const rawStart = afterSettlement + revenue.base - wages;
@@ -369,11 +370,13 @@ export function Finance() {
           <div className="fin-stat-sub">
             {Math.round(capUsed * 100)}% of a {currency.format(cap)} ceiling
             <HelpHint>
-              Your club can only bank so much. The ceiling rises with your hype and with how rich
-              your league is, and anything you would have saved above it is never paid at all.
-              It&apos;s destroyed, not carried over. Spending below the line is
-              unrestricted; only hoarding is capped. So if you&apos;re near it, spend the money
-              rather than watch the next prize cheque disappear.
+              Your club can only bank so much income. The ceiling rises with your hype and with
+              how rich your league is, and prize money, hype revenue or your season allocation
+              that would take you above it is never paid at all. Money from selling players is
+              different: transfer fees, loan fees, sell-ons and add-ons always arrive in full,
+              even past the line, and the ceiling never takes back money you already have. So
+              if you&apos;re near it, spend the money rather than watch the next prize cheque
+              disappear.
             </HelpHint>
           </div>
         </div>
@@ -553,9 +556,9 @@ export function Finance() {
               <span className="fw-semibold">
                 {currency.format(lostToCeiling)} of this won&apos;t reach you.
               </span>{" "}
-              It would take you over your {currency.format(cap)} savings ceiling, and money above
-              the line is destroyed rather than banked. Spend it before then, or raise the ceiling
-              by raising your hype.
+              It would take you over your {currency.format(cap)} savings ceiling, and income above
+              the line is never paid. Spend it before then, or raise the ceiling by raising your
+              hype. Money from player sales isn&apos;t affected.
             </div>
           )}
         </div>

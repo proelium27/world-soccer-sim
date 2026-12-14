@@ -11,7 +11,7 @@ import { keepValueToClub, perceivedValueToClub, hasPositionalGap } from "./evalu
 import { moveAppealBetween, settledMultiplier, joinedSeasons } from "../transfers/playerWill.js";
 import { movedThisWindow } from "../transfers/negotiation.js";
 import { trueTransferValue } from "../finance/valuation.js";
-import { clampBudget, financeScale, financeScaleFor } from "../finance/budget.js";
+import { capCredit, clampBudget, financeScale, financeScaleFor } from "../finance/budget.js";
 import { tierOf } from "../competitions.js";
 import { keepsDepthFloor } from "../freeAgency.js";
 import { mulberry32 } from "../../engine/rng.js";
@@ -372,10 +372,16 @@ export function runAITransferMarket(
     for (const p of settled.payouts) {
       const beneficiary = teams.find((t) => t.tid === p.toTid);
       if (!beneficiary) continue;
-      budget.set(p.toTid, clampBudget(
-        (budget.get(p.toTid) ?? 0) + p.amount,
+      // A sell-on paid to the USER is sale money and skips the ceiling (see
+      // capCredit); an AI beneficiary is clamped exactly as before.
+      const prev = budget.get(p.toTid) ?? 0;
+      budget.set(p.toTid, capCredit(
+        prev,
+        prev + p.amount,
         financeScaleFor(competitions, beneficiary.compId, p.toTid, userTid, clauseCtx?.difficulty),
         hypeByTid.get(p.toTid) ?? 0,
+        p.toTid === userTid,
+        "sale",
       ));
     }
     moved.add(c.pid);

@@ -64,7 +64,7 @@ import { isStructuralChange, isValidRestructure, restructureWorld } from "./worl
 import { seedReputations } from "./teams/reputationSeed.js";
 import { updateHype } from "./finance/hype.js";
 import {
-  settleSeasonEnd, chargeSeasonStart, wageBill, financeScaleFor, clampBudget,
+  settleSeasonEnd, chargeSeasonStart, wageBill, financeScaleFor, capCredit,
 } from "./finance/budget.js";
 import { clampScoutingSpend } from "./finance/scouting.js";
 import { competitionOf, competitionTeamCount, competitionNationalities, tierOf, competitionSplit } from "./competitions.js";
@@ -686,7 +686,9 @@ export function simOffseasonReporting(
       // both need the size of the division that position is out of — a 3rd of
       // 12 is not a 3rd of 20.
       const divisionSize = competitionTeamCount(competitionOf(league.competitions, compId));
-      const budget = settleSeasonEnd(t.budget, rank, t.hype, t.scoutingSpend, scale, divisionSize);
+      const budget = settleSeasonEnd(
+        t.budget, rank, t.hype, t.scoutingSpend, scale, divisionSize, t.tid === league.meta.userTid,
+      );
       const hype = row ? updateHype(t.hype, row, rank, divisionSize) : t.hype;
       // The scouting spend the club committed to during the offseason window
       // (nextScoutingSpend) now locks in for the coming season. AI teams never
@@ -1274,6 +1276,7 @@ export function simOffseasonReporting(
       wageBill([...t.roster, ...t.academyRoster], salaryMap),
       financeScaleFor(league.competitions, t.compId, t.tid, league.meta.userTid, league.difficulty),
       t.hype,
+      t.tid === league.meta.userTid,
     ),
   }));
 
@@ -1392,11 +1395,16 @@ export function simOffseasonReporting(
       if (d === undefined || d === 0) return t;
       // Clamp only a club that ends up better off, matching every other credit
       // in the game (see clampBudget).
+      // An add-on the USER is owed for a player he sold is sale money and
+      // skips the ceiling (see capCredit).
       const budget = d > 0
-        ? clampBudget(
+        ? capCredit(
+            t.budget,
             t.budget + d,
             financeScaleFor(league.competitions, t.compId, t.tid, league.meta.userTid, league.difficulty),
             t.hype,
+            t.tid === league.meta.userTid,
+            "sale",
           )
         : t.budget + d;
       return { ...t, budget };

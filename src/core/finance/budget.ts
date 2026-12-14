@@ -120,9 +120,49 @@ export function budgetCap(scale: number, hype: number): number {
  * everywhere a club's budget can increase, so wealth tracks success and a
  * poorer/lower league can never out-save a richer one at the same fame level.
  * A club can still spend below the line freely; it just can't bank above it.
+ * Call sites that can credit the USER's club go through `capCredit` instead.
  */
 export function clampBudget(budget: number, scale: number, hype: number): number {
   return Math.min(budget, budgetCap(scale, hype));
+}
+
+export type CreditKind = "sale" | "income";
+
+/**
+ * What a credit can carry a club's balance up to: `clampBudget` for every AI
+ * club, unchanged, and a gentler rule for the USER's club (bug #2, 2026-12-14).
+ *
+ * For the user, two things the plain clamp got wrong are fixed:
+ *
+ * 1. **Sale receipts are never capped** (`kind: "sale"`): transfer fees, loan
+ *    fees, sell-ons and add-ons owed on players he sold. Selling a player
+ *    swaps an asset for cash; the old clamp deleted the cash outright for a
+ *    club near its ceiling, so a sale could make the user strictly poorer.
+ * 2. **The ceiling never takes money away** (`kind: "income"`): prize money,
+ *    hype revenue and the base allocation still can't lift the balance past
+ *    `budgetCap`, but a balance already above it (from a sale, or because hype
+ *    fell and the ceiling with it) stays where it was rather than being snapped
+ *    down to the line. Without this, sale money kept by rule 1 would simply be
+ *    deleted by the next prize cheque instead.
+ *
+ * A debit is never touched for the user (`next <= prev` passes through).
+ *
+ * **AI clubs must stay byte-identical** — the weak leagues run on transfer
+ * receipts and their solvency is tuned against the plain clamp — so `isUser`
+ * false is exactly `clampBudget(next)`, including the unconditional clamp on a
+ * zero or negative delta that some call sites relied on.
+ */
+export function capCredit(
+  prev: number,
+  next: number,
+  scale: number,
+  hype: number,
+  isUser: boolean,
+  kind: CreditKind,
+): number {
+  if (!isUser) return clampBudget(next, scale, hype);
+  if (kind === "sale" || next <= prev) return next;
+  return Math.min(next, Math.max(prev, budgetCap(scale, hype)));
 }
 
 export interface SeasonRevenue {
@@ -206,9 +246,12 @@ export function settleSeasonEnd(
   scoutingSpend: number,
   scale: number,
   divisionSize = NUM_TEAMS,
+  isUser = false,
 ): number {
   const { successPayout: payout, hypeRevenue } = seasonRevenue(rank, hype, scale, divisionSize);
-  return clampBudget(currentBudget + payout + hypeRevenue - scoutingSpend, scale, hype);
+  return capCredit(
+    currentBudget, currentBudget + payout + hypeRevenue - scoutingSpend, scale, hype, isUser, "income",
+  );
 }
 
 /**
@@ -217,6 +260,10 @@ export function settleSeasonEnd(
  * allocation (scaled down for tier 2) arrives and the squad's wages for
  * the season are paid out of it immediately.
  */
-export function chargeSeasonStart(currentBudget: number, wages: number, scale: number, hype: number): number {
-  return clampBudget(currentBudget + BASE_SEASON_BUDGET * scale - wages, scale, hype);
+export function chargeSeasonStart(
+  currentBudget: number, wages: number, scale: number, hype: number, isUser = false,
+): number {
+  return capCredit(
+    currentBudget, currentBudget + BASE_SEASON_BUDGET * scale - wages, scale, hype, isUser, "income",
+  );
 }
