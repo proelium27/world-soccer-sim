@@ -107,6 +107,21 @@ describe("migrateLeague", () => {
     expect(migrateLeague(withDeals).transfers).toEqual(withDeals.transfers);
   });
 
+  it("maps the retired winterMarketRunSeason onto aiMarketLastRound, and drops the old key", () => {
+    const league = makeLeague(0, 1);
+    const { aiMarketLastRound: _r, ...rest } = league;
+    const ranThisSeason = { ...rest, winterMarketRunSeason: league.season } as unknown as LeagueStore;
+    const migrated = migrateLeague(ranThisSeason);
+    // Every winter round counts as done, so an upgraded mid-winter save never
+    // runs a second winter market in the same window.
+    expect(migrated.aiMarketLastRound).toEqual({ season: league.season, matchday: 22 });
+    expect("winterMarketRunSeason" in migrated).toBe(false);
+
+    const notYet = { ...rest, winterMarketRunSeason: null } as unknown as LeagueStore;
+    expect(migrateLeague(notYet).aiMarketLastRound).toBeNull();
+    expect(migrateLeague(league).aiMarketLastRound).toEqual(league.aiMarketLastRound);
+  });
+
   it("backfills newsEvents to an empty array for saves written before this feature", () => {
     const league = makeLeague(0, 1);
     const { newsEvents: _ne, ...withoutNewsEvents } = league;

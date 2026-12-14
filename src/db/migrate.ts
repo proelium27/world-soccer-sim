@@ -540,8 +540,11 @@ function migrateFields(league: LeagueStore): LeagueStore {
     for (const pid of t.academyRoster ?? []) tidByPid.set(pid, t.tid);
   }
   const migratedPlayers = league.players.map((p) => migratePlayer(p, tidByPid.get(p.pid) ?? -1, league.season));
+  // Retired fields have to be taken out explicitly or they ride along on the
+  // league record forever (the spread below copies everything).
+  const { winterMarketRunSeason: _retiredWinterFlag, ...current } = anyVersion;
   return {
-    ...league,
+    ...(current as LeagueStore),
     competitions,
     // Club reputation (added with Stage 2 of club reputation): a club without one
     // is given the seed a new world would, read off where its squad ranks in its
