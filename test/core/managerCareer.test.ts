@@ -222,6 +222,76 @@ describe("manager career: national jobs", () => {
   });
 });
 
+describe("manager career: review fixes", () => {
+  const field = ["Xland", "Yland", "Zland"];
+  const xStint = (start: number, end: number | null, campaigns: number): NationalStint => ({
+    nation: "Xland", startSeason: start, endSeason: end, campaigns, titles: 0,
+    continentalTitles: 0, qualifications: 0, overperformance: 0, ending: end === null ? null : "left",
+  });
+  const qualifying = {
+    season: 5, entered: 3, qualified: ["Xland"],
+    groups: [{ confederation: "UEFA", rows: field.map((nation, i) => ({
+      nation, played: 4, won: 2 - Math.min(i, 2), drawn: 0, lost: Math.min(i, 2), gf: 4, ga: 2, gd: 2, points: 6,
+    })) }],
+  };
+  const intlWith = (over: object) => ({
+    ...base.international, history: [], qualifyingHistory: [], confederationCupHistory: [], ...over,
+  });
+
+  it("dates qualifying by the summer it ended in, so the federation's log matches it", () => {
+    const c = career({
+      season: 8,
+      international: intlWith({ qualifyingHistory: [qualifying] }),
+      nationalManager: {
+        ...emptyNationalManagerState(),
+        stints: [xStint(6, null, 1)],
+        campaignLog: [{
+          season: 7, nation: "Xland", competition: "World Cup qualifying", expectedRank: 2, nations: 3,
+          previousConfidence: 60, confidence: 70, sacked: false,
+        }],
+      },
+    });
+    const campaigns = c.nationalStints[0].campaigns;
+    expect(campaigns.map((x) => [x.season, x.result])).toEqual([[7, "Qualified"]]);
+    expect(campaigns[0].federation?.expectedRank).toBe(2);
+  });
+
+  it("treats a campaign in the offseason a jump started from as jumped", () => {
+    const c = career({
+      season: 10,
+      aiManagedSeasons: [5, 6],
+      international: intlWith({ history: [worldCup(4, field, "Xland")] }),
+      nationalManager: { ...emptyNationalManagerState(), stints: [xStint(1, null, 0)] },
+    });
+    const [wc] = c.nationalStints[0].campaigns;
+    expect(wc.jumped).toBe(true);
+    expect(c.trophies).toEqual([]);
+  });
+
+  it("marks a country offer taken the season after it arrived, even when more came that summer", () => {
+    const c = career({
+      season: 8,
+      nationalManager: {
+        ...emptyNationalManagerState(),
+        stints: [xStint(6, null, 0)],
+        offerLog: [{ season: 5, nations: ["Xland", "Yland"] }, { season: 6, nations: ["Zland"] }],
+      },
+    });
+    expect(c.offers.find((o) => o.season === 5)?.tookNation).toBe("Xland");
+    expect(c.offers.find((o) => o.season === 6)?.tookNation).toBeNull();
+  });
+
+  it("doesn't call a just-finished season in progress during the offseason", () => {
+    const c = career({
+      season: 6,
+      phase: "offseason",
+      seasonHistory: [historyEntry(5, order(USER, OTHER))],
+      manager: { ...base.manager, stints: [stint(USER, 1, null, null)] },
+    });
+    expect(c.clubStints[0].seasonInProgress).toBe(false);
+  });
+});
+
 describe("manager career: logging", () => {
   it("logs the club board's verdict and the offers that came with it", () => {
     // A single round of results where the user's club beats everyone.
@@ -270,8 +340,8 @@ describe("manager career: logging", () => {
     expect(twice.nationalManager.campaignLog![0]).toMatchObject({
       season: concluded.season, nation, sacked: false,
     });
-    const offers = once.nationalManager.offers.map((o) => o.nation);
-    expect(once.nationalManager.offerLog ?? []).toEqual(
+    const offers = twice.nationalManager.offers.map((o) => o.nation);
+    expect(twice.nationalManager.offerLog ?? []).toEqual(
       offers.length > 0 ? [{ season: concluded.season, nations: offers }] : [],
     );
   });

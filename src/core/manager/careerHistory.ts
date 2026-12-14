@@ -15,7 +15,7 @@
  * pulls in club history, which the sim never needs.
  */
 import type { LeagueStore } from "../leagueState.js";
-import { INTL_TOURNAMENT_NAME } from "../constants.js";
+import { INTL_QUAL_LEGS, INTL_TOURNAMENT_NAME } from "../constants.js";
 import { computeClubHistory, type ClubSeasonRecord } from "../clubHistory.js";
 import { everyCompetition } from "../worldEdit.js";
 import { superCupChampion } from "../superCup/types.js";
@@ -269,7 +269,10 @@ function clubCareer(league: LeagueStore): CareerClubStint[] {
         .sort((a, b) => b.season - a.season),
       promotions: counted.filter((s) => s.record.promoted).length,
       relegations: counted.filter((s) => s.record.relegated).length,
-      seasonInProgress: stint.endSeason === null && league.season > lastCompleted,
+      // In the offseason the season just played isn't in the history until the
+      // rollover, but it isn't "in progress" either.
+      seasonInProgress: stint.endSeason === null && league.phase !== "offseason"
+        && stint.startSeason <= league.season && league.season > lastCompleted,
     };
   });
   return out.reverse();
@@ -335,7 +338,9 @@ function nationCampaigns(league: LeagueStore, nation: string): Candidate[] {
     if (!inGroup) continue;
     const playoffResults = (q.playoffs ?? []).flatMap((p) => p.rounds.flatMap((r) => r.results));
     out.push({
-      season: q.season,
+      // Dated by the offseason it concluded in, which is when the federation
+      // judges it (see concludedCampaigns), not the season it was drawn.
+      season: q.season + INTL_QUAL_LEGS - 1,
       kind: "qualifying",
       // The same name the federation's verdict uses (see concludedCampaigns).
       competition: `${INTL_TOURNAMENT_NAME} qualifying`,
@@ -368,29 +373,37 @@ function stintCampaigns(
   const logged = (c: Candidate) =>
     log.find((e) => e.season === c.season && e.nation === stint.nation && e.competition === c.competition)
     ?? null;
-  const loggedHere = log.filter((e) =>
-    e.nation === stint.nation && e.season >= stint.startSeason && e.season <= end);
 
-  let kept: Candidate[];
-  if (loggedHere.length > 0 && loggedHere.length >= stint.campaigns) {
-    // Fully logged stint: trust the log for what was judged, but keep jumped
-    // campaigns (never judged) in range so they still show.
-    kept = inRange.filter((c) => logged(c) !== null || jumped.has(c.season));
-  } else {
-    kept = [...inRange];
-    const judged = () => kept.filter((c) => !jumped.has(c.season) || logged(c) !== null).length;
-    for (const edge of [stint.startSeason, end]) {
-      while (judged() > stint.campaigns) {
-        const i = kept.findIndex((c) => c.season === edge && logged(c) === null);
-        if (i < 0) break;
-        kept.splice(i, 1);
-      }
+  // A jump skips the federation's review for every offseason it runs, which
+  // includes the one it was started from (that season is NOT in
+  // `aiManagedSeasons`, the next one is). A logged verdict always wins.
+  const unjudgedJump = (c: Candidate) =>
+    logged(c) === null && (jumped.has(c.season) || jumped.has(c.season + 1));
+  const loggedHere = log.filter((e) =>
+    e.nation === stint.nation && e.season >= stint.startSeason && e.season <= end).length;
+  // Every judged campaign of this stint is in the log: trust it, keeping the
+  // jumped ones (never judged, so never logged) so they still show.
+  if (loggedHere > 0 && loggedHere >= stint.campaigns) {
+    return inRange
+      .filter((c) => logged(c) !== null || unjudgedJump(c))
+      .map((c) => ({ ...c, jumped: unjudgedJump(c), federation: logged(c) }))
+      .reverse();
+  }
+  const kept = [...inRange];
+  const judged = () => kept.filter((c) => !unjudgedJump(c)).length;
+  // The ends of a stint are the ambiguous seasons; trim unlogged campaigns
+  // there until the count matches what the federation actually judged.
+  for (const edge of [stint.startSeason, end]) {
+    while (judged() > stint.campaigns) {
+      const i = kept.findIndex((c) => c.season === edge && logged(c) === null && !unjudgedJump(c));
+      if (i < 0) break;
+      kept.splice(i, 1);
     }
   }
   return kept
     .map((c) => ({
       ...c,
-      jumped: jumped.has(c.season) && logged(c) === null,
+      jumped: unjudgedJump(c),
       federation: logged(c),
     }))
     .reverse();
@@ -448,7 +461,7 @@ function offerHistory(league: LeagueStore): CareerOfferSeason[] {
     // nation that began before the next batch arrived counts.
     const nextBatch = nationLog.find((e) => e.season > season)?.season ?? Infinity;
     const tookNation = national.find((s, i) =>
-      nations.includes(s.nation) && s.startSeason < nextBatch
+      nations.includes(s.nation) && s.startSeason <= nextBatch
       && (s.startSeason > season || (s.startSeason === season && i > 0)))?.nation ?? null;
     return {
       season,
@@ -470,9 +483,11 @@ export function computeManagerCareer(league: LeagueStore): ManagerCareer {
   ].sort((a, b) => b.season - a.season);
   const clubTrophyCount = clubStints.reduce((n, s) => n + s.trophies.length, 0);
   const intlTrophyCount = nationalStints.reduce((n, s) => n + s.trophies.length, 0);
-  const firstLogged = (league.manager.seasonLog ?? [])[0]?.season
-    ?? (league.nationalManager.campaignLog ?? [])[0]?.season
-    ?? null;
+  const firsts = [
+    (league.manager.seasonLog ?? [])[0]?.season,
+    (league.nationalManager.campaignLog ?? [])[0]?.season,
+  ].filter((x): x is number => x !== undefined);
+  const firstLogged = firsts.length > 0 ? Math.min(...firsts) : null;
 
   return {
     clubStints,
