@@ -292,6 +292,92 @@ describe("manager career: review fixes", () => {
   });
 });
 
+describe("manager career: the offseason and titles", () => {
+  /** One round of results where `winner` beats everyone in the user's competition. */
+  const playedWonBy = (winner: number) => members.flatMap((home, i) => members.slice(i + 1).map((away) => ({
+    home, away,
+    homeGoals: home === winner ? 2 : 1,
+    awayGoals: away === winner ? 2 : 0,
+    possessionHome: 50, matchday: 1, boxScore: null,
+  }))) as unknown as PlayedMatch[];
+  const S = base.season;
+  const verdict = {
+    season: S, previousConfidence: 60, finish: 1, expectedRank: 6, clubs: members.length,
+    overperformance: 0.25, titles: 1, trophies: 0, promoted: false, relegated: false,
+    demand: 0.5, delta: 20, confidence: 80, sacked: false,
+  };
+
+  it("shows the season just played as a provisional row before the rollover", () => {
+    const c = career({
+      season: S,
+      phase: "offseason",
+      played: playedWonBy(USER),
+      seasonHistory: [],
+      manager: {
+        ...base.manager,
+        stints: [stint(USER, S, null, null)],
+        lastVerdict: verdict,
+        seasonLog: [log(S, USER)],
+      },
+    });
+    const [row] = c.clubStints[0].seasons;
+    expect(row).toMatchObject({ season: S, provisional: true });
+    expect(row.record.position).toBe(1);
+    expect(row.record.row.won).toBe(members.length - 1);
+    expect(row.board?.expectedRank).toBe(4);
+    expect(row.trophies.map((t) => t.kind)).toContain("league");
+    expect(c.totals.leagueTitles).toBe(1);
+    expect(c.clubStints[0].seasonInProgress).toBe(false);
+  });
+
+  it("gives a sacked manager's last season to the old job and says the new one starts next", () => {
+    const c = career({
+      season: S,
+      phase: "offseason",
+      played: playedWonBy(OTHER),
+      seasonHistory: [],
+      manager: {
+        ...base.manager,
+        stints: [stint(USER, S, S, "sacked"), stint(OTHER, S + 1, null, null)],
+        lastVerdict: { ...verdict, titles: 0, finish: members.length, sacked: true },
+        seasonLog: [log(S, USER, [OTHER], true)],
+      },
+    });
+    const [next, old] = c.clubStints;
+    expect(next.stint.tid).toBe(OTHER);
+    expect(next.seasons).toEqual([]);
+    expect(next.startsNextSeason).toBe(true);
+    expect(old.seasons.map((x) => [x.season, x.provisional])).toEqual([[S, true]]);
+    expect(old.seasons[0].trophies).toEqual([]);
+  });
+
+  it("adds no provisional row in the regular season", () => {
+    const c = career({
+      season: S, phase: "regular", played: playedWonBy(USER), seasonHistory: [],
+      manager: { ...base.manager, stints: [stint(USER, S, null, null)] },
+    });
+    expect(c.clubStints[0].seasons).toEqual([]);
+    expect(c.clubStints[0].seasonInProgress).toBe(true);
+  });
+
+  it("counts a second-division title as a league title, like the Manager page", () => {
+    const d2 = base.competitions.find((x) => x.tier === 2)!;
+    const d2Members = base.teams.filter((t) => t.compId === d2.id).map((t) => t.tid);
+    const entry = {
+      ...historyEntry(1, d2Members),
+      compsByTid: Object.fromEntries(d2Members.map((tid) => [tid, d2.id])),
+      championTidByCompId: {},
+    } as SeasonHistoryEntry;
+    const c = career({
+      season: 2,
+      seasonHistory: [entry],
+      manager: { ...base.manager, stints: [stint(d2Members[0], 1, null, null)] },
+    });
+    expect(c.trophies.map((t) => t.kind)).toEqual(["division"]);
+    expect(c.totals.leagueTitles).toBe(1);
+  });
+});
+
 describe("manager career: logging", () => {
   it("logs the club board's verdict and the offers that came with it", () => {
     // A single round of results where the user's club beats everyone.

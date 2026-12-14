@@ -18,6 +18,8 @@ import {
 const SEASONS_SHOWN = 10;
 const TROPHIES_SHOWN = 20;
 const OFFERS_SHOWN = 12;
+/** Newest job cards shown before "Show all"; a 100-season save can hold dozens. */
+const JOBS_SHOWN = 5;
 
 function StatCard({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
@@ -68,18 +70,28 @@ function ShowAll({ total, shown, open, onToggle, noun }: {
   );
 }
 
-function boardCell(s: CareerClubSeason): ReactNode {
-  if (s.jumped) return <span className="text-muted" title="A multi-season jump played this one">Jumped</span>;
-  if (!s.board) return <span className="text-muted small" title="This season was played before the board's verdicts were kept">Not recorded</span>;
-  const delta = Math.round(s.board.confidence - s.board.previousConfidence);
+function confidenceMove(previous: number, now: number): ReactNode {
+  const delta = Math.round(now - previous);
   return (
-    <span title={`Confidence ${Math.round(s.board.previousConfidence)} to ${Math.round(s.board.confidence)}`}>
-      {ordinal(s.board.expectedRank)}
-      <span className={`small ms-1 ${delta > 0 ? "text-success" : delta < 0 ? "text-danger" : "text-muted"}`}>
+    <span className="text-nowrap">
+      <span className={delta > 0 ? "text-success" : delta < 0 ? "text-danger" : "text-muted"}>
         {delta > 0 ? `+${delta}` : delta}
       </span>
+      <span className="text-muted small">, now {Math.round(now)}</span>
     </span>
   );
+}
+
+const NOT_RECORDED = <span className="text-muted small">Not recorded</span>;
+
+/** "Board expected" and "Confidence" cells for one club season. */
+function boardCells(s: CareerClubSeason): [ReactNode, ReactNode] {
+  if (s.jumped) return [<span className="text-muted">Jumped</span>, null];
+  if (!s.board) return [NOT_RECORDED, null];
+  return [
+    <span className="text-nowrap">{ordinal(s.board.expectedRank)} of {s.board.clubs}</span>,
+    confidenceMove(s.board.previousConfidence, s.board.confidence),
+  ];
 }
 
 function cupsCell(s: CareerClubSeason): string {
@@ -115,9 +127,11 @@ function ClubStintCard({ job }: { job: CareerClubStint }) {
       </div>
       {job.seasons.length === 0 ? (
         <div className="card-body pt-0 text-muted small">
-          {job.seasonInProgress
-            ? "Your first season here is still being played."
-            : "You didn't finish a season here."}
+          {job.startsNextSeason
+            ? "Your first season here starts next."
+            : job.seasonInProgress
+              ? "Your first season here is still being played."
+              : "You didn't finish a season here."}
         </div>
       ) : (
         <div className="sh-scroll">
@@ -133,7 +147,8 @@ function ClubStintCard({ job }: { job: CareerClubStint }) {
                 <th className="text-end">L</th>
                 <th className="text-end">GD</th>
                 <th className="text-end">Pts</th>
-                <th className="sh-divide" title="Where the board expected you to finish, and how far its confidence moved">Board expected</th>
+                <th className="sh-divide" title="Where the board expected you to finish">Board expected</th>
+                <th title="How far the board's confidence in you moved that season, out of 100">Confidence</th>
                 <th style={{ minWidth: "14rem" }}>Cups</th>
                 <th>Notes</th>
               </tr>
@@ -145,7 +160,9 @@ function ClubStintCard({ job }: { job: CareerClubStint }) {
                 return (
                   <tr key={s.season} className={s.jumped ? "text-muted" : undefined}>
                     <td className="sh-season">
-                      <Link to={`/club/${stint.tid}/${s.season}`}>{seasonYear(s.season)}</Link>
+                      {s.provisional
+                        ? seasonYear(s.season)
+                        : <Link to={`/club/${stint.tid}/${s.season}`}>{seasonYear(s.season)}</Link>}
                     </td>
                     <td className="text-nowrap">{s.competitionName}</td>
                     <td className="text-end">{ordinal(r.position)}<span className="text-muted small">/{r.teamsInComp}</span></td>
@@ -155,7 +172,8 @@ function ClubStintCard({ job }: { job: CareerClubStint }) {
                     <td className="text-end">{r.row.lost}</td>
                     <td className="text-end">{gd > 0 ? `+${gd}` : gd}</td>
                     <td className="text-end">{r.row.points}</td>
-                    <td className="sh-divide">{boardCell(s)}</td>
+                    <td className="sh-divide">{boardCells(s)[0]}</td>
+                    <td>{boardCells(s)[1]}</td>
                     <td className="small">{cupsCell(s) || <span className="text-muted">None</span>}</td>
                     <td className="small">
                       <div className="d-flex flex-wrap gap-1">
@@ -165,6 +183,11 @@ function ClubStintCard({ job }: { job: CareerClubStint }) {
                         {r.promoted && <span className="badge bg-info text-dark">Promoted</span>}
                         {r.relegated && <span className="badge bg-warning text-dark">Relegated</span>}
                         {s.tookOverMidSeason && <span className="badge bg-secondary">Took over mid-season</span>}
+                        {s.provisional && (
+                          <span className="badge bg-secondary" title="It goes into the record books when the next season starts">
+                            Just finished
+                          </span>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -222,7 +245,8 @@ function NationalStintCard({ job }: { job: CareerNationalStint }) {
                 <th className="text-end">L</th>
                 <th className="text-end">GF</th>
                 <th className="text-end">GA</th>
-                <th className="sh-divide" title="Where the federation expected you to finish in the field">Expected</th>
+                <th className="sh-divide" title="Where the federation expected you to finish in the field">Federation expected</th>
+                <th title="How far the federation's confidence in you moved, out of 100">Confidence</th>
               </tr>
             </thead>
             <tbody>
@@ -245,8 +269,12 @@ function NationalStintCard({ job }: { job: CareerNationalStint }) {
                     {c.jumped
                       ? <span className="text-muted">Jumped</span>
                       : c.federation
-                        ? `${ordinal(c.federation.expectedRank)} of ${c.federation.nations}`
-                        : <span className="text-muted small">Not recorded</span>}
+                        ? <span className="text-nowrap">{ordinal(c.federation.expectedRank)} of {c.federation.nations}</span>
+                        : NOT_RECORDED}
+                  </td>
+                  <td>
+                    {!c.jumped && c.federation
+                      && confidenceMove(c.federation.previousConfidence, c.federation.confidence)}
                   </td>
                 </tr>
               ))}
@@ -288,6 +316,8 @@ export function ManagerHistory() {
   const career = useMemo(() => (league ? computeManagerCareer(league) : null), [league]);
   const [allTrophies, setAllTrophies] = useState(false);
   const [allOffers, setAllOffers] = useState(false);
+  const [allJobs, setAllJobs] = useState(false);
+  const [allNations, setAllNations] = useState(false);
 
   if (!league || !career) return <p className="p-3">Loading...</p>;
 
@@ -298,6 +328,10 @@ export function ManagerHistory() {
 
   const { totals } = career;
   const hasNational = career.nationalStints.length > 0;
+  // Any season the game never kept a verdict for gets one page-level line,
+  // rather than leaving a column of "Not recorded" unexplained.
+  const unrecorded = career.clubStints.some((j) => j.seasons.some((x) => !x.jumped && !x.board))
+    || career.nationalStints.some((j) => j.campaigns.some((x) => !x.jumped && !x.federation));
   const trophies = allTrophies ? career.trophies : career.trophies.slice(0, TROPHIES_SHOWN);
   const offers = allOffers ? career.offers : career.offers.slice(0, OFFERS_SHOWN);
 
@@ -311,35 +345,43 @@ export function ManagerHistory() {
         Every job you've held, every season you saw through, and everything you won along the way.
       </p>
 
+      {unrecorded && (
+        <p className="text-muted small">
+          {career.firstLoggedSeason === null
+            ? "What the board expected each season and who offered you a job are kept from your next finished season on. Your seasons before that say Not recorded."
+            : `What the board expected each season and who offered you a job have been kept since ${seasonYear(career.firstLoggedSeason)}. Your seasons before that say Not recorded.`}
+        </p>
+      )}
+
       {career.clubStints.length === 0 && !hasNational ? (
         <EmptyState headline="No career yet">
           Once you're in charge of a club, every season you manage shows up here.
         </EmptyState>
       ) : (
         <>
-          <div className="row g-3 mb-4">
-            <div className="col-6 col-md-3">
+          <div className={`row g-3 mb-4 row-cols-2 ${hasNational ? "row-cols-md-3 row-cols-xl-5" : "row-cols-md-4"}`}>
+            <div className="col">
               <StatCard
                 label="Seasons managed"
                 value={totals.clubSeasons}
                 sub={`${totals.clubs} ${totals.clubs === 1 ? "club" : "clubs"}`}
               />
             </div>
-            <div className="col-6 col-md-3">
+            <div className="col">
               <StatCard
                 label="League record"
                 value={wdl(totals.league)}
                 sub={totals.league.played > 0 ? `${totals.league.played} games, ${winPct(totals.league)}` : "No games yet"}
               />
             </div>
-            <div className="col-6 col-md-3">
+            <div className="col">
               <StatCard
                 label="Trophies"
                 value={totals.trophies + totals.internationalTrophies}
-                sub={`${totals.leagueTitles} league ${totals.leagueTitles === 1 ? "title" : "titles"}`}
+                sub={plural(totals.leagueTitles, "league title")}
               />
             </div>
-            <div className="col-6 col-md-3">
+            <div className="col">
               <StatCard
                 label="Ups and downs"
                 value={`${totals.promotions} / ${totals.relegations}`}
@@ -347,7 +389,7 @@ export function ManagerHistory() {
               />
             </div>
             {hasNational && (
-              <div className="col-6 col-md-3">
+              <div className="col">
                 <StatCard
                   label="International"
                   value={wdl(totals.international)}
@@ -376,9 +418,16 @@ export function ManagerHistory() {
           )}
 
           <h5 className="mt-4">Club jobs</h5>
-          {career.clubStints.map((job, i) => (
+          {(allJobs ? career.clubStints : career.clubStints.slice(0, JOBS_SHOWN)).map((job, i) => (
             <ClubStintCard key={`${job.stint.tid}-${job.stint.startSeason}-${i}`} job={job} />
           ))}
+          <ShowAll
+            total={career.clubStints.length}
+            shown={JOBS_SHOWN}
+            open={allJobs}
+            onToggle={() => setAllJobs(!allJobs)}
+            noun="club jobs"
+          />
           <p className="text-muted small">
             League record counts league matches only. Seasons a multi-season jump played are
             shown greyed out and left out of your totals, since the AI was picking the team.
@@ -387,9 +436,16 @@ export function ManagerHistory() {
           {hasNational && (
             <>
               <h5 className="mt-4">International jobs</h5>
-              {career.nationalStints.map((job, i) => (
+              {(allNations ? career.nationalStints : career.nationalStints.slice(0, JOBS_SHOWN)).map((job, i) => (
                 <NationalStintCard key={`${job.stint.nation}-${job.stint.startSeason}-${i}`} job={job} />
               ))}
+              <ShowAll
+                total={career.nationalStints.length}
+                shown={JOBS_SHOWN}
+                open={allNations}
+                onToggle={() => setAllNations(!allNations)}
+                noun="international jobs"
+              />
             </>
           )}
 
@@ -433,12 +489,6 @@ export function ManagerHistory() {
                 noun="summers"
               />
             </>
-          )}
-          {career.firstLoggedSeason !== null && career.firstLoggedSeason > 1 && (
-            <p className="text-muted small mt-2">
-              The board's verdicts and job offers have been kept since {seasonYear(career.firstLoggedSeason)}.
-              Earlier seasons show "Not recorded".
-            </p>
           )}
         </>
       )}

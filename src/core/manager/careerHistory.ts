@@ -17,6 +17,11 @@
 import type { LeagueStore } from "../leagueState.js";
 import { INTL_QUAL_LEGS, INTL_TOURNAMENT_NAME } from "../constants.js";
 import { computeClubHistory, type ClubSeasonRecord } from "../clubHistory.js";
+import { computeStandings } from "../standings.js";
+import { competitionSplit, tierOf } from "../competitions.js";
+import { pointsDeductionMap } from "../finance/debt.js";
+import { cupRunSummary } from "../cup/cup.js";
+import { clubDomesticRun, clubDomesticRunLabel } from "../domesticCup/cup.js";
 import { everyCompetition } from "../worldEdit.js";
 import { superCupChampion } from "../superCup/types.js";
 import { finishOf } from "../international/nationHistory.js";
@@ -86,6 +91,12 @@ export interface CareerClubSeason {
   /** The board's verdict, or null where it wasn't recorded. */
   board: ManagerSeasonLog | null;
   trophies: CareerTrophy[];
+  /**
+   * The season just played, shown during the offseason before the rollover
+   * files it into `seasonHistory`. Built from the live table and the board's
+   * verdict, so it carries no individual awards.
+   */
+  provisional: boolean;
 }
 
 export interface CareerClubStint {
@@ -99,6 +110,8 @@ export interface CareerClubStint {
   relegations: number;
   /** This is your current job and the season in progress isn't in the list yet. */
   seasonInProgress: boolean;
+  /** A job taken in the offseason: its first season hasn't started. */
+  startsNextSeason: boolean;
 }
 
 export interface CareerCampaign {
@@ -149,6 +162,7 @@ export interface ManagerCareer {
     clubs: number;
     nations: number;
     league: Record6;
+    /** League titles at any level: a second-division title counts, as on the Manager page. */
     leagueTitles: number;
     trophies: number;
     promotions: number;
@@ -211,6 +225,95 @@ function superCupsWon(league: LeagueStore, tid: number): CareerTrophy[] {
     .map((sc) => ({ season: sc.season, kind: "super-cup" as const, name: sc.name, tid }));
 }
 
+/**
+ * The season just played, from the club's side, while it still lives in the
+ * live state: the offseason runs between the board's review and the rollover
+ * that appends it to `seasonHistory`, and that is when players open this page.
+ * The table is recomputed exactly as the Standings page does (deductions and
+ * split applied); title and promotion come off the board's verdict where it
+ * exists, since a title playoff or a promotion playoff decides those, not the
+ * table.
+ */
+function provisionalRecord(league: LeagueStore, tid: number): ClubSeasonRecord | null {
+  if (league.phase !== "offseason") return null;
+  if (league.seasonHistory.some((h) => h.season === league.season)) return null;
+  const team = league.teams.find((t) => t.tid === tid);
+  if (!team) return null;
+  const comp = league.competitions.find((c) => c.id === team.compId);
+  if (!comp) return null;
+  const tids = league.teams.filter((t) => t.compId === comp.id).map((t) => t.tid);
+  const tidSet = new Set(tids);
+  const table = computeStandings(
+    tids,
+    league.played.filter((m) => tidSet.has(m.home)),
+    pointsDeductionMap(league.debtSanctions, league.season),
+    competitionSplit(comp),
+  );
+  const idx = table.findIndex((r) => r.tid === tid);
+  const row = table[idx];
+  if (!row || row.played === 0) return null;
+  const tier = tierOf(league.competitions, comp.id);
+  const verdict = league.manager.lastVerdict?.season === league.season
+    && league.manager.seasonLog?.some((e) => e.season === league.season && e.tid === tid)
+    ? league.manager.lastVerdict
+    : null;
+  const run = (cup: typeof league.cup | undefined) => (cup ? cupRunSummary(cup, tid) : null);
+  const domestic = (league.domesticCups ?? []).find((c) => c.teams.includes(tid));
+  const domesticRound = domestic ? clubDomesticRun(domestic, tid) : null;
+  const domesticCupRun = domestic && domesticRound !== null
+    ? {
+      note: clubDomesticRunLabel(domestic, tid)!,
+      isChampion: domestic.championTid === tid,
+      isRunnerUp: domesticRound === domestic.totalRounds - 1
+        && domestic.championTid !== null && domestic.championTid !== tid,
+    }
+    : null;
+  const champion = verdict ? verdict.titles > 0 : idx === 0;
+  const cupRun = run(league.cup);
+  const americasRun = run(league.americasCup);
+  return {
+    season: league.season,
+    compId: comp.id,
+    tier,
+    position: idx + 1,
+    teamsInComp: table.length,
+    row,
+    champion,
+    promoted: verdict?.promoted ?? false,
+    relegated: verdict?.relegated ?? false,
+    playerOfSeasonPid: null,
+    goldenBootPid: null,
+    teamOfSeasonPids: [],
+    ballonDOrPid: null,
+    goalkeeperOfYearPid: null,
+    defenderOfYearPid: null,
+    worldTeamOfYearPids: [],
+    americasPlayerOfYearPid: null,
+    americasGoalkeeperOfYearPid: null,
+    americasDefenderOfYearPid: null,
+    americasTeamOfYearPids: [],
+    cupRun,
+    shieldRun: run(league.shield),
+    americasRun,
+    domesticCupRun,
+    treble: champion && tier === 1
+      && (cupRun?.isChampion === true || americasRun?.isChampion === true)
+      && domesticCupRun?.isChampion === true,
+  };
+}
+
+/** Name lookups for the provisional season's trophies, which aren't archived yet. */
+function liveTrophies(league: LeagueStore, r: ClubSeasonRecord, tid: number, competitionName: string): CareerTrophy[] {
+  const live = {
+    ...league,
+    cupHistory: league.cup ? [league.cup] : [],
+    shieldHistory: league.shield ? [league.shield] : [],
+    americasCupHistory: league.americasCup ? [league.americasCup] : [],
+    domesticCupHistory: league.domesticCups ?? [],
+  } as LeagueStore;
+  return clubTrophies(live, r, tid, competitionName);
+}
+
 function clubCareer(league: LeagueStore): CareerClubStint[] {
   const { stints } = league.manager;
   const log = league.manager.seasonLog ?? [];
@@ -253,12 +356,35 @@ function clubCareer(league: LeagueStore): CareerClubStint[] {
         tookOverMidSeason: midSeasonStart && record.season === stint.startSeason,
         board: log.find((e) => e.season === record.season && e.tid === stint.tid) ?? null,
         trophies: [...clubTrophies(league, record, stint.tid, competitionName), ...supers],
+        provisional: false,
+      });
+    }
+    // The season just played, during the offseason before the rollover files it.
+    const provisional = stintIndexFor(stints, league.season) === index
+      ? provisionalRecord(league, stint.tid)
+      : null;
+    if (provisional) {
+      const competitionName = compName(provisional.compId);
+      seasons.unshift({
+        season: provisional.season,
+        record: provisional,
+        competitionName,
+        jumped: jumped.has(provisional.season),
+        tookOverMidSeason: midSeasonStart && provisional.season === stint.startSeason,
+        board: log.find((e) => e.season === provisional.season && e.tid === stint.tid) ?? null,
+        trophies: [
+          ...liveTrophies(league, provisional, stint.tid, competitionName),
+          ...supersOf(stint.tid).filter((t) => t.season === provisional.season),
+        ],
+        provisional: true,
       });
     }
     // A super cup opens a season, so the current job can hold one before the
-    // season it opened is in the history.
+    // season it opened has a row.
+    const rowSeasons = new Set(seasons.map((x) => x.season));
     const liveSupers = stint.endSeason === null
-      ? supersOf(stint.tid).filter((t) => t.season > lastCompleted && t.season >= stint.startSeason)
+      ? supersOf(stint.tid).filter((t) =>
+        t.season > lastCompleted && t.season >= stint.startSeason && !rowSeasons.has(t.season))
       : [];
     const counted = seasons.filter((s) => !s.jumped);
     return {
@@ -273,6 +399,7 @@ function clubCareer(league: LeagueStore): CareerClubStint[] {
       // rollover, but it isn't "in progress" either.
       seasonInProgress: stint.endSeason === null && league.phase !== "offseason"
         && stint.startSeason <= league.season && league.season > lastCompleted,
+      startsNextSeason: stint.endSeason === null && stint.startSeason > league.season,
     };
   });
   return out.reverse();
@@ -501,7 +628,9 @@ export function computeManagerCareer(league: LeagueStore): ManagerCareer {
       nations: new Set(league.nationalManager.stints.map((s) => s.nation)).size,
       league: clubStints.reduce((acc, s) => addRecord(acc, s.totals), ZERO),
       leagueTitles: clubStints.reduce(
-        (n, s) => n + s.trophies.filter((t) => t.kind === "league").length, 0),
+        // League AND division titles, the same thing the Manager page's
+        // Titles column counts (`ManagerStint.titles`).
+        (n, s) => n + s.trophies.filter((t) => t.kind === "league" || t.kind === "division").length, 0),
       trophies: clubTrophyCount,
       promotions: clubStints.reduce((n, s) => n + s.promotions, 0),
       relegations: clubStints.reduce((n, s) => n + s.relegations, 0),
