@@ -186,6 +186,7 @@ const AWARD_LABELS: Record<AwardKey, string> = {
   worldXI: "World XI",
   goalkeeperOfYear: "Goalkeeper of the Year",
   defenderOfYear: "Defender of the Year",
+  goldenBoy: "Golden Boy",
   americasPlayerOfYear: "Americas Player of the Year",
   americasTeamOfYear: "Americas Team of the Year",
   americasGoalkeeperOfYear: "Americas Goalkeeper of the Year",
@@ -202,6 +203,7 @@ const AWARD_SHORT: Record<AwardKey, string> = {
   worldXI: "World XI",
   goalkeeperOfYear: "Keeper",
   defenderOfYear: "Defender",
+  goldenBoy: "Golden Boy",
   americasPlayerOfYear: "Am POTY",
   americasTeamOfYear: "Am XI",
   americasGoalkeeperOfYear: "Am Keeper",
@@ -219,7 +221,7 @@ const AWARD_SHORT: Record<AwardKey, string> = {
  * number one place along.
  */
 const TALLY_COLUMNS: AwardKey[] = [
-  "ballonDOr", "worldXI", "goalkeeperOfYear", "defenderOfYear",
+  "ballonDOr", "worldXI", "goalkeeperOfYear", "defenderOfYear", "goldenBoy",
   "americasPlayerOfYear", "americasTeamOfYear", "americasGoalkeeperOfYear", "americasDefenderOfYear",
   "playerOfSeason", "goldenBoot", "teamOfSeason", "total",
 ];

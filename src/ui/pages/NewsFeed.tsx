@@ -35,6 +35,7 @@ const AWARD_LABEL: Record<AwardNews["kind"], string> = {
   worldTeamOfYear: "World Team of the Year",
   goalkeeperOfYear: "Goalkeeper of the Year",
   defenderOfYear: "Defender of the Year",
+  goldenBoy: "Golden Boy",
   americasPlayerOfYear: "Americas Player of the Year",
   americasTeamOfYear: "Americas Team of the Year",
   americasGoalkeeperOfYear: "Americas Goalkeeper of the Year",
