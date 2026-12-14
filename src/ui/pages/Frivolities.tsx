@@ -448,7 +448,7 @@ export function AwardsTab() {
         <Col wide>
           <Panel
             title="Most decorated careers"
-            note="Pick an award to rank by. The Ballon d'Or, the World XI and the Goalkeeper and Defender of the Year are worldwide; Player of the Season, the Golden Boot and the Team of the Season are won league by league."
+            note="Pick an award to rank by. The Ballon d'Or, the World XI, the Goalkeeper and Defender of the Year and the Golden Boy (best under-21) are worldwide; Player of the Season, the Golden Boot and the Team of the Season are won league by league."
           >
             <div className="mb-3">
               <select
