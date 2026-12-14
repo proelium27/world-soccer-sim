@@ -350,9 +350,13 @@ export function executeTransfer(
   // Money is conserved: the buyer pays the whole fee, the seller keeps what is
   // left after any sell-on, and the beneficiaries take the rest.
   // The wage share moves with him too: the seller paid his whole season up
-  // front at season start, so it gets back the part the buyer is now paying
-  // (acquisitionWageCharge). Zero in the offseason.
-  add(fromTid, fee - owed + wageCharge);
+  // front at season start, so it gets back the part still to play, priced on
+  // the contract it actually paid (the player as stored, before any new terms
+  // the buyer agreed). Not `wageCharge`: that is the buyer's charge, which can
+  // be on a new salary. Zero in the offseason.
+  const stored = league.players.find((p) => p.pid === pid);
+  const refund = stored ? acquisitionWageCharge(league, stored) : 0;
+  add(fromTid, fee - owed + refund);
   add(toTid, -fee - wageCharge);
   for (const p of payouts) add(p.toTid, p.amount);
 
