@@ -2739,27 +2739,70 @@ export const NEGOTIATION_MAX_ROUNDS = 5;
  * the player names his wage. The user's purchases only; AI deals, free agents
  * and extensions stay one-button.
  *
- * His opening ask starts from the standard rate (seasonSalaryForOvr), but a
- * player doesn't move clubs for less than he earns, so it is at least his
- * current salary plus TERMS_MOVE_RAISE.
+ * The haggle differs per player, from signals the game already has: how good
+ * he is (OVR), how keen he is on your club (appealScore, which already folds in
+ * stepping down a level, playing time, home and language), his age and how long
+ * his current deal has left, plus a hidden temperament fixed per player (its
+ * own seeded stream, never the shared rng).
+ *
+ * "Star" ramps from an average starter to elite on the OVR scale. "Keenness"
+ * ramps over the same band the Interest tag uses (playerChoice.ts): 0 at the
+ * Reluctant line, where the bid is refused outright, to 1 at Keen. Measured on
+ * fresh worlds (seeds 1-2, a top and a mid club, targets within 8 OVR of 78),
+ * reachable targets' appeal runs p10 -0.04, p50 0.02-0.06, p90 0.13-0.16, so
+ * that band spans nearly every player you can actually reach.
  */
-export const TERMS_MOVE_RAISE = 0.1;
+export const TERMS_STAR_OVR_LO = 65 + OVR_SCALE_SHIFT;
+export const TERMS_STAR_OVR_HI = 80 + OVR_SCALE_SHIFT;
 /**
- * How much his view of the club (appealScore) moves the ask: the ask is scaled
- * by `1 - TERMS_APPEAL_WEIGHT * score`, with the score clamped to the range
- * below. A keen player asks less, a lukewarm one more. Reluctant players never
- * reach terms (playerChoice.reluctant turns the bid down first).
+ * His raise over max(current pay, standard rate):
+ * BASE + STAR*star + COOL*(1 - keenness)^2 + TEMPER*temperament. Squared so
+ * the raise climbs steeply only as he nears Reluctant: a keen squad player
+ * asks ~5-10% more, a lukewarm, hard-nosed star 60-70% more.
  */
-export const TERMS_APPEAL_WEIGHT = 0.4;
-export const TERMS_APPEAL_SCORE_MIN = -0.3;
-export const TERMS_APPEAL_SCORE_MAX = 0.5;
+export const TERMS_RAISE_BASE = 0.04;
+export const TERMS_RAISE_STAR = 0.2;
+export const TERMS_RAISE_COOL = 0.28;
+export const TERMS_RAISE_TEMPER = 0.26;
 /**
- * How far below his ask he'll really go: a hidden fraction rolled once per
- * window (windowSeed salt TERMS_SEED_SALT, 11), so probing can't reroll it. Never below his
- * current salary.
+ * How far below his ask he'll really go, as a fraction of the ask:
+ * BASE + KEEN*keenness + VETERAN*(age 27->33 ramp) + EXPIRING*(deal ending) +
+ * NONSTAR*(1 - star) + CALM*(1 - temperament), +/- JITTER rolled once per
+ * window (windowSeed salt TERMS_SEED_SALT), clamped to MIN..MAX. Never below
+ * his current pay.
  */
-export const TERMS_FLEX_MIN = 0.05;
-export const TERMS_FLEX_MAX = 0.15;
+export const TERMS_FLEX_BASE = 0.04;
+export const TERMS_FLEX_KEEN = 0.12;
+export const TERMS_FLEX_VETERAN = 0.08;
+export const TERMS_FLEX_EXPIRING = 0.06;
+export const TERMS_FLEX_NONSTAR = 0.05;
+export const TERMS_FLEX_CALM = 0.06;
+export const TERMS_FLEX_JITTER = 0.03;
+export const TERMS_FLEX_MIN = 0.03;
+export const TERMS_FLEX_MAX = 0.4;
+export const TERMS_VETERAN_FLEX_AGE_LO = 27;
+export const TERMS_VETERAN_FLEX_AGE_HI = 33;
+/**
+ * His mood, shown in the panel so you can read him, is read straight off his
+ * flex (before the no-pay-cut clamp), so the label never contradicts how he
+ * haggles: at or over MOOD_KEEN_FLEX he's keen to make it work, at or over
+ * MOOD_OPEN_FLEX he's open to a deal, else hard to convince. The mood sets how
+ * close to his need an offer must be before he walks (LOWBALL) and how much of
+ * the distance to his need each counter gives up (CONCEDE, +/- CONCEDE_NOISE
+ * rolled per round, scaled by how close your offer came), so counters never
+ * reveal his bottom line.
+ */
+export const TERMS_MOOD_KEEN_FLEX = 0.26;
+export const TERMS_MOOD_OPEN_FLEX = 0.17;
+export const TERMS_LOWBALL_KEEN = 0.7;
+export const TERMS_LOWBALL_OPEN = 0.8;
+export const TERMS_LOWBALL_HARD = 0.88;
+export const TERMS_CONCEDE_KEEN = 0.55;
+export const TERMS_CONCEDE_OPEN = 0.4;
+export const TERMS_CONCEDE_HARD = 0.25;
+export const TERMS_CONCEDE_NOISE = 0.15;
+/** When a counter would land on what he needs, he stays up to this far above it. */
+export const TERMS_COUNTER_MARGIN = 0.04;
 /**
  * Contract length against his preferred one (the age default), per season off
  * it, and it depends on where he is in his career:
@@ -2778,18 +2821,8 @@ export const TERMS_VETERAN_AGE = 30;
 export const TERMS_YOUNG_LONG_PREMIUM = 0.08;
 export const TERMS_YOUNG_SHORT_PREMIUM = 0.03;
 export const TERMS_VETERAN_LONG_DISCOUNT = 0.03;
-/** A wage below this fraction of what he needs ends talks outright. */
-export const TERMS_LOWBALL_FACTOR = 0.8;
 /** He walks after this many wage offers without agreement. */
 export const TERMS_MAX_ROUNDS = 3;
-/**
- * His counter keeps this share of the gap between his ask and what he really
- * needs, compounding each round (half, then a quarter), so every counter visibly
- * moves toward you without ever naming his bottom line. A fixed percentage over
- * the floor didn't work: with only 5-15% flex it usually sat above his ask and
- * the first counter repeated the ask unchanged.
- */
-export const TERMS_COUNTER_GAP_SHARE = 0.5;
 
 /**
  * Incoming Offers scout commentary: the scout's read on a buyer's offer

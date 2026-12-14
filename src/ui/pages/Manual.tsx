@@ -2545,13 +2545,19 @@ export function Manual() {
           <p>
             <strong>Personal terms.</strong> Once the club says yes, the player names his wage and
             how long he wants to sign for, and you have to agree a contract with him before the
-            deal happens. He won't move for a pay cut, so he starts out asking for a bit more than
-            he earns now, or for the going rate for a player of his level if that's higher. How much
-            he likes your club matters too: a player who's keen on joining asks for less, and one
-            who's only lukewarm asks for more. Offer him a weekly wage and a contract of 1 to 4
-            seasons. He signs if it's enough, counters if it's close, and gets a little easier to
-            please each round, but he only hears three offers, and a lowball or an offer that
-            doesn't improve on your last ends things on the spot. Length matters to him, and how
+            deal happens. He won't move for a pay cut, so he asks for a raise on what he earns now
+            (or on the going rate for his level, if that's higher), and how big a raise depends on
+            who he is. A star asks for more and gives less ground. A player who's only lukewarm
+            about your club wants a lot more to be talked round, while one who's keen to join
+            asks for little. Older players and anyone whose contract is running out tend to be
+            easier to deal with, and every player has his own temperament on top, so two
+            similar players can haggle quite differently. The panel tells you how he's coming
+            across: keen to make it work, open to a deal, or hard to convince. Read it, because it
+            tells you how much room there is. Offer him a weekly wage and a contract of 1 to 4
+            seasons. He signs if it's enough. If it isn't, he counters, coming down further the
+            closer your offer was, so his counter is a hint and never his bottom line. He only
+            hears three offers, and an offer that doesn't improve on your last ends things on the
+            spot, as does a lowball. A hard player walks at a smaller gap than a keen one. Length matters to him, and how
             depends on his age: a young player backs himself, so tying him down for longer than he
             wants costs extra; a veteran of 30 or more wants security and will take a little less
             for a longer deal (never less than he earns now); everyone else wants a bit more for

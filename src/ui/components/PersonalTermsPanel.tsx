@@ -4,7 +4,9 @@ import type { TransferNegotiation } from "../../core/transfers/negotiation.js";
 import {
   termsWageCharge, termsBlockReason, userSpendPolicy,
 } from "../../core/transfers/negotiation.js";
-import { askAt, lengthOutlook, offerStrength } from "../../core/transfers/personalTerms.js";
+import {
+  askAt, lengthOutlook, offerStrength, type TermsMood,
+} from "../../core/transfers/personalTerms.js";
 import { affordable } from "../../core/finance/debt.js";
 import { WEEKS_PER_SEASON, weeklyWage } from "../../core/contracts.js";
 import {
@@ -16,6 +18,25 @@ const LENGTH_OPTIONS = Array.from(
   { length: EXTENSION_LENGTH_USER_MAX - EXTENSION_LENGTH_USER_MIN + 1 },
   (_, i) => EXTENSION_LENGTH_USER_MIN + i,
 );
+
+/** How he comes across, so you can read him (personalTerms.ts openingDemand). */
+const MOOD_COPY: Record<TermsMood, { label: string; detail: string; tone: string }> = {
+  keen: {
+    label: "Keen to make it work",
+    detail: "he'll give real ground if you're reasonable.",
+    tone: "text-success",
+  },
+  open: {
+    label: "Open to a deal",
+    detail: "he'll meet you partway, more if your offer is close.",
+    tone: "text-body",
+  },
+  hard: {
+    label: "Hard to convince",
+    detail: "he knows his worth and won't come down much. Lowball him and he walks.",
+    tone: "text-warning",
+  },
+};
 
 /** How he weighs contract length, in his own terms (personalTerms.ts lengthFactor). */
 const LENGTH_HINT: Record<ReturnType<typeof lengthOutlook>, string> = {
@@ -96,6 +117,9 @@ export function PersonalTermsPanel({
     <div className="d-flex flex-column gap-1">
       <small>
         Fee agreed: <strong>{currency.format(terms.agreedFee)}</strong>. Now agree his personal terms.
+      </small>
+      <small className={MOOD_COPY[terms.mood].tone}>
+        <strong>{MOOD_COPY[terms.mood].label}</strong>: {MOOD_COPY[terms.mood].detail}
       </small>
       <small className="text-muted">
         {terms.counter

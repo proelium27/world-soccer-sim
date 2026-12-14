@@ -620,6 +620,8 @@ function migrateFields(league: LeagueStore): LeagueStore {
       n.status === "terms" && !(
         n.terms && Array.isArray(n.terms.offers) && n.terms.ask
         && typeof n.terms.age === "number" && typeof n.terms.minSalary === "number"
+        && typeof n.terms.lowball === "number" && Array.isArray(n.terms.concede)
+        && Array.isArray(n.terms.margin) && typeof n.terms.mood === "string"
       )
         ? { ...n, status: "collapsed" as const }
         : n,

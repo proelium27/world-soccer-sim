@@ -6,8 +6,8 @@ import {
   settleUnsignedTerms, pendingTerms,
 } from "../../../src/core/transfers/negotiation.js";
 import {
-  openingDemand, respondToTerms, needAt, askAt, roundSalary, offerStrength, TERMS_SEED_SALT,
-  type PersonalTerms,
+  openingDemand, respondToTerms, needAt, askAt, roundSalary, offerStrength, playerTemperament,
+  TERMS_SEED_SALT, TERMS_ROLL_COUNT, type PersonalTerms,
 } from "../../../src/core/transfers/personalTerms.js";
 import { contractTerms } from "../../../src/core/contracts.js";
 import { transferWindowState } from "../../../src/core/transfers/window.js";
@@ -17,9 +17,9 @@ import { spendPolicy } from "../../../src/core/finance/debt.js";
 import { financeScaleFor } from "../../../src/core/finance/budget.js";
 import type { Player } from "../../../src/core/players/types.js";
 import {
-  TERMS_MOVE_RAISE, TERMS_LOWBALL_FACTOR, TERMS_MAX_ROUNDS, TERMS_FLEX_MAX,
-  TERMS_LENGTH_PREMIUM,
+  TERMS_MAX_ROUNDS, TERMS_LENGTH_PREMIUM, TERMS_MOOD_KEEN_FLEX, TERMS_MOOD_OPEN_FLEX,
 } from "../../../src/core/constants.js";
+import { INTEREST_KEEN } from "../../../src/core/transfers/playerChoice.js";
 
 /** A league sitting in the winter window with a rich user club. */
 function windowLeague(seed = 1): LeagueStore {
@@ -56,54 +56,79 @@ function atTerms(): { league: LeagueStore; base: LeagueStore; pid: number; selle
   return { league, base, pid, sellerTid, terms: n.terms! };
 }
 
-function fakePlayer(ovr: number, salary: number, born = 2000): Player {
-  return { pid: 7, ovr, born, contract: { salary, expiresSeason: 2030 } } as unknown as Player;
+function fakePlayer(ovr: number, salary: number, born = 1999, expiresSeason = 2028): Player {
+  return { pid: 7, ovr, born, contract: { salary, expiresSeason } } as unknown as Player;
 }
 
-describe("openingDemand", () => {
-  it("starts at the standard rate for a player paid below it", () => {
-    const p = fakePlayer(80, 52 * 1_000);
-    const { ask } = openingDemand(p, 2025, 0, 0.5);
-    expect(ask.salary).toBe(roundSalary(contractTerms(p, 2025).salary));
-    expect(ask.lengthSeasons).toBe(contractTerms(p, 2025).lengthSeasons);
-  });
+const MID = Array.from({ length: TERMS_ROLL_COUNT }, () => 0.5);
+const S = 2025;
 
-  it("won't move for a pay cut: asks at least his salary plus the move raise", () => {
-    const p = fakePlayer(70, 52 * 500_000);
-    const { ask, floor } = openingDemand(p, 2025, 0, 0.99);
-    expect(ask.salary).toBeGreaterThanOrEqual(roundSalary(p.contract.salary * (1 + TERMS_MOVE_RAISE)));
-    // Even a keen player, at full flex, never goes below what he earns now.
-    const keen = openingDemand(p, 2025, 1, 0.99);
-    expect(keen.floor).toBeGreaterThanOrEqual(p.contract.salary);
-    expect(floor).toBeGreaterThanOrEqual(p.contract.salary);
-  });
-
-  it("a keen player asks less than a neutral one, a lukewarm one more", () => {
-    const p = fakePlayer(82, 52 * 1_000);
-    const keen = openingDemand(p, 2025, 0.4, 0.5).ask.salary;
-    const neutral = openingDemand(p, 2025, 0, 0.5).ask.salary;
-    const cool = openingDemand(p, 2025, -0.04, 0.5).ask.salary;
-    expect(keen).toBeLessThan(neutral);
-    expect(cool).toBeGreaterThan(neutral);
-  });
-
-  it("the hidden floor sits within the flex band below the ask", () => {
-    const p = fakePlayer(82, 52 * 1_000);
-    for (const roll of [0, 0.3, 0.999]) {
-      const { ask, floor } = openingDemand(p, 2025, 0, roll);
-      expect(floor).toBeLessThanOrEqual(ask.salary);
-      expect(floor).toBeGreaterThanOrEqual(roundSalary(ask.salary * (1 - TERMS_FLEX_MAX)) - 52 * 100);
-    }
-  });
-});
-
-describe("rounding and seeding", () => {
-  it("never rounds him into a pay cut", () => {
-    // $40,040/wk would round down to $40,000; a keen player at full flex.
+describe("openingDemand: the haggle differs per player", () => {
+  it("never moves for a pay cut, even keen, at full flex, after rounding", () => {
+    // $40,040/wk would round down to $40,000.
     const p = fakePlayer(60, 52 * 40_040);
-    const { ask, floor } = openingDemand(p, 2025, 0.5, 0.999);
-    expect(ask.salary).toBeGreaterThanOrEqual(p.contract.salary);
-    expect(floor).toBeGreaterThanOrEqual(p.contract.salary);
+    const d = openingDemand(p, S, 0.5, 0, [1, ...MID.slice(1)]);
+    expect(d.ask.salary).toBeGreaterThanOrEqual(p.contract.salary);
+    expect(d.floor).toBeGreaterThanOrEqual(p.contract.salary);
+    expect(d.minSalary).toBe(p.contract.salary);
+  });
+
+  it("starts from the higher of his pay and the standard rate", () => {
+    const p = fakePlayer(80, 52 * 1_000);
+    const d = openingDemand(p, S, 0, 0.5, MID);
+    expect(d.ask.salary).toBeGreaterThan(contractTerms(p, S).salary);
+    expect(d.ask.lengthSeasons).toBe(contractTerms(p, S).lengthSeasons);
+  });
+
+  it("a lukewarm player wants a bigger raise than a keen one", () => {
+    const p = fakePlayer(80, 52 * 30_000);
+    const keen = openingDemand(p, S, INTEREST_KEEN, 0.5, MID);
+    const cool = openingDemand(p, S, -0.04, 0.5, MID);
+    expect(cool.ask.salary / keen.ask.salary).toBeGreaterThan(1.15);
+    // ...and gives less ground.
+    expect(1 - cool.floor / cool.ask.salary).toBeLessThan(1 - keen.floor / keen.ask.salary);
+  });
+
+  it("a star asks more and gives less than a squad player", () => {
+    const star = openingDemand(fakePlayer(91, 52 * 30_000), S, 0.05, 0.5, MID);
+    const squad = openingDemand(fakePlayer(72, 52 * 30_000), S, 0.05, 0.5, MID);
+    expect(star.ask.salary).toBeGreaterThan(squad.ask.salary);
+    expect(1 - star.floor / star.ask.salary).toBeLessThan(1 - squad.floor / squad.ask.salary);
+  });
+
+  it("a veteran on an expiring deal gives more ground than a prime player tied down", () => {
+    const vet = openingDemand(fakePlayer(78, 52 * 25_000, S - 33, S + 1), S, 0.05, 0.5, MID);
+    const prime = openingDemand(fakePlayer(78, 52 * 25_000, S - 25, S + 3), S, 0.05, 0.5, MID);
+    expect(1 - vet.floor / vet.ask.salary).toBeGreaterThan(1 - prime.floor / prime.ask.salary + 0.05);
+  });
+
+  it("temperament alone separates two otherwise identical players", () => {
+    const p = fakePlayer(80, 52 * 30_000);
+    const easy = openingDemand(p, S, 0.05, 0, MID);
+    const hard = openingDemand(p, S, 0.05, 1, MID);
+    expect(hard.ask.salary / easy.ask.salary).toBeGreaterThan(1.2);
+    expect(hard.floor).toBeGreaterThan(easy.floor);
+  });
+
+  it("his mood follows how far he'll come down, and a cheap keen player isn't 'hard'", () => {
+    for (const [appeal, temper] of [[INTEREST_KEEN, 0], [0.02, 0.5], [-0.04, 1]] as const) {
+      // Paid well under the standard rate, so the no-pay-cut clamp doesn't bind.
+      const d = openingDemand(fakePlayer(84, 52 * 1_000), S, appeal, temper, MID);
+      const give = 1 - d.floor / d.ask.salary;
+      expect(d.mood).toBe(give >= TERMS_MOOD_KEEN_FLEX - 0.005 ? "keen"
+        : give >= TERMS_MOOD_OPEN_FLEX - 0.005 ? "open" : "hard");
+    }
+    const keen = openingDemand(fakePlayer(70, 52 * 10_000, S - 33, S + 1), S, INTEREST_KEEN, 0, MID);
+    const hard = openingDemand(fakePlayer(90, 52 * 70_000), S, -0.04, 1, MID);
+    expect(keen.mood).toBe("keen");
+    expect(hard.mood).toBe("hard");
+    expect(hard.lowball).toBeGreaterThan(keen.lowball);
+  });
+
+  it("temperament is fixed per save and player", () => {
+    expect(playerTemperament(1, 42)).toBe(playerTemperament(1, 42));
+    expect(playerTemperament(1, 42)).not.toBe(playerTemperament(1, 43));
+    expect(playerTemperament(1, 42)).not.toBe(playerTemperament(2, 42));
   });
 
   it("uses a windowSeed salt no other mechanism uses", () => {
@@ -114,10 +139,12 @@ describe("rounding and seeding", () => {
 });
 
 describe("respondToTerms", () => {
-  // A prime-age player (symmetric length premium) on a small current wage.
+  // A prime-age player on a small current wage, open to a deal.
   const terms = {
     ask: { salary: 52 * 100_000, lengthSeasons: 3 }, floor: 52 * 90_000, age: 26, minSalary: 0,
+    lowball: 0.8, concede: [0.4, 0.4, 0.4], margin: [0.02, 0.02, 0.02],
     offers: [] as { salary: number; lengthSeasons: number }[],
+    counter: null as { salary: number; lengthSeasons: number } | null,
   };
 
   it("signs at or above what he needs", () => {
@@ -153,25 +180,46 @@ describe("respondToTerms", () => {
     expect(respondToTerms({ ...terms, offers: [a] }, b).kind).toBe("walked");
   });
 
-  it("walks on a way-off offer", () => {
-    const low = Math.floor(terms.floor * TERMS_LOWBALL_FACTOR) - 1;
+  it("walks below his own lowball line, which depends on his mood", () => {
+    const low = Math.floor(terms.floor * 0.8) - 52;
     expect(respondToTerms(terms, { salary: low, lengthSeasons: 3 })).toEqual({ kind: "walked" });
+    expect(respondToTerms({ ...terms, lowball: 0.7 }, { salary: low, lengthSeasons: 3 }).kind).toBe("countered");
   });
 
-  it("counters between what he needs and his ask, converging, then runs out of patience", () => {
-    const o1 = { salary: Math.round(terms.floor * 0.9), lengthSeasons: 3 };
+  it("a closer offer moves him further, so a counter doesn't reveal his floor", () => {
+    const counterFor = (salary: number) => {
+      const r = respondToTerms(terms, { salary, lengthSeasons: 3 });
+      if (r.kind !== "countered") throw new Error("expected a counter");
+      return r.counter.salary;
+    };
+    const a = counterFor(Math.round(terms.floor * 0.85));
+    const b = counterFor(Math.round(terms.floor * 0.95));
+    // A better offer moves him further, so the counter is a function of the
+    // offer, not of the floor alone (the old model's 2*counter - ask = floor).
+    expect(b).toBeLessThan(a);
+    expect(2 * a - terms.ask.salary).not.toBe(terms.floor);
+    for (const c of [a, b]) {
+      expect(c).toBeGreaterThanOrEqual(terms.floor);
+      expect(c).toBeLessThanOrEqual(terms.ask.salary);
+    }
+  });
+
+  it("when a counter would cross his need, he stops a rolled margin above it", () => {
+    const close = respondToTerms({ ...terms, concede: [1, 1, 1] }, { salary: terms.floor - 52 * 100, lengthSeasons: 3 });
+    if (close.kind !== "countered") throw new Error("expected a counter");
+    expect(close.counter.salary).toBe(roundSalary(terms.floor * 1.02));
+  });
+
+  it("each counter starts from his last one and runs out of patience", () => {
+    const o1 = { salary: Math.round(terms.floor * 0.88), lengthSeasons: 3 };
     const r1 = respondToTerms(terms, o1);
     if (r1.kind !== "countered") throw new Error("expected a counter");
-    expect(r1.counter.salary).toBeGreaterThanOrEqual(terms.floor);
-    // Halfway between what he needs and his ask: he visibly moves.
-    expect(r1.counter.salary).toBeLessThan(terms.ask.salary);
-    expect(r1.counter.salary).toBe(roundSalary(terms.floor + (terms.ask.salary - terms.floor) / 2));
-    const o2 = { salary: Math.round(terms.floor * 0.95), lengthSeasons: 3 };
-    const r2 = respondToTerms({ ...terms, offers: [o1] }, o2);
+    const o2 = { salary: Math.round(terms.floor * 0.93), lengthSeasons: 3 };
+    const r2 = respondToTerms({ ...terms, offers: [o1], counter: r1.counter }, o2);
     if (r2.kind !== "countered") throw new Error("expected a counter");
     expect(r2.counter.salary).toBeLessThan(r1.counter.salary);
     // The same offer again is not an improvement.
-    expect(respondToTerms({ ...terms, offers: [o1, o2] }, o2).kind).toBe("walked");
+    expect(respondToTerms({ ...terms, offers: [o1, o2], counter: r2.counter }, o2).kind).toBe("walked");
     // Out of rounds.
     const offers = Array.from({ length: TERMS_MAX_ROUNDS - 1 }, (_, i) => ({
       salary: Math.round(terms.floor * (0.85 + 0.01 * i)), lengthSeasons: 3,

@@ -29,7 +29,8 @@ import { appealScore } from "./clubAppeal.js";
 import type { NewsEvent } from "../newsEvents.js";
 import { SUMMER_WINDOW_CLOSE_MATCHDAY, TRANSFER_DEADLINE_MATCHDAY } from "../calendar.js";
 import {
-  openingDemand, respondToTerms, validTermsLength, TERMS_SEED_SALT,
+  openingDemand, respondToTerms, validTermsLength, playerTemperament,
+  TERMS_SEED_SALT, TERMS_ROLL_COUNT,
   type PersonalTerms, type TermsOffer,
 } from "./personalTerms.js";
 
@@ -526,10 +527,15 @@ function openTerms(
   fee: number,
   clauses: ProposedClause[],
 ): TransferNegotiation {
-  const flexRoll = mulberry32(
+  // Every roll his haggling needs, drawn once now from the window's own seed
+  // and stored, so it's fixed for the window and never touches the shared rng.
+  const rng = mulberry32(
     windowSeed(league.lid, ctx.ws.season, ctx.ws.window, ctx.player.pid, TERMS_SEED_SALT),
-  )();
-  const demand = openingDemand(ctx.player, league.season, ctx.appeal, flexRoll);
+  );
+  const rolls = Array.from({ length: TERMS_ROLL_COUNT }, () => rng());
+  const demand = openingDemand(
+    ctx.player, league.season, ctx.appeal, playerTemperament(league.lid, ctx.player.pid), rolls,
+  );
   return {
     ...negotiation,
     status: "terms",
