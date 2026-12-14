@@ -385,9 +385,8 @@ export function Finance() {
               how rich your league is, and prize money, hype revenue or your season allocation
               that would take you above it is never paid at all. Money from selling players is
               different: transfer fees, loan fees, sell-ons and add-ons always arrive in full,
-              even past the line, and the ceiling never takes back money you already have. So
-              if you&apos;re near it, spend the money rather than watch the next prize cheque
-              disappear.
+              even past the line, and the ceiling never takes that money back. So if you&apos;re
+              near it, spend the money rather than watch the next prize cheque disappear.
             </HelpHint>
           </div>
         </div>

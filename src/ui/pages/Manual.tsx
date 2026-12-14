@@ -3035,8 +3035,8 @@ export function Manual() {
             at all rather than carried over, so if you're near the ceiling the page warns you before
             the next cheque disappears. Selling players is the exception. Transfer fees, loan fees,
             sell-ons and add-ons from players you sold always arrive in full, even if they take you
-            past your cap, and the cap never takes back money you already have. It just stops your
-            income from adding to it until you've spent back under the line.
+            past your cap, and the cap never takes that money back. It just stops your income from
+            adding to it until you've spent back under the line.
           </p>
         </Section>
 
