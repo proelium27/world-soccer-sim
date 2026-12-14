@@ -396,7 +396,8 @@ export function runAITransferMarket(
 
     // Execute: rosters swap, fee moves buyer→seller, buyer also pays any
     // mid-season wage charge and the seller (which paid his whole season up
-    // front) gets that back. Money is conserved between the two clubs.
+    // front) gets that back. Money is conserved between the two clubs except
+    // where the seller's budget ceiling clips its credit, as it always has.
     roster.set(c.sellerTid, sellerRoster.filter((p) => p !== c.pid));
     buyerRoster.push(c.pid);
     const sellerCompId = teams.find((t) => t.tid === c.sellerTid)!.compId;

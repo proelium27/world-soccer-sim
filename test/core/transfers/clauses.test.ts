@@ -8,7 +8,7 @@ import {
   triggerProbability, settleBonuses, payoutDeltas, suggestedBonuses,
 } from "../../../src/core/transfers/clauses.js";
 import {
-  executeTransfer, makeTransferOffer, reservationPrice,
+  acquisitionWageCharge, executeTransfer, makeTransferOffer, reservationPrice,
 } from "../../../src/core/transfers/negotiation.js";
 import {
   inboundOfferCandidates, acceptInboundOffer, buyerAcceptsClauses,
@@ -94,6 +94,9 @@ describe("executeTransfer with clauses", () => {
     const pid = base.teams[6].roster[0];
     const league: LeagueStore = {
       ...base,
+      // Offseason, so no mid-season wage share moves (acquisitionWageCharge is
+      // 0) and these cases measure the clause money alone.
+      phase: "offseason",
       transferClauses: [sellOn({ pid, beneficiaryTid: ben, obligorTid: from, baseFee: 1_000_000, share: 0.25 })],
     };
     return { league, pid, from, to, ben };
@@ -151,6 +154,7 @@ describe("executeTransfer with clauses", () => {
     // `to` sold him to `from` earlier with a sell-on, and is now buying him back.
     const league: LeagueStore = {
       ...base,
+      phase: "offseason",
       transferClauses: [sellOn({ pid, beneficiaryTid: to, obligorTid: from, baseFee: 1_000_000, share: 0.5 })],
     };
     const before = league.teams.reduce((s, t) => s + t.budget, 0);
@@ -169,7 +173,11 @@ describe("executeTransfer with clauses", () => {
     const pid = base.teams[6].roster[0];
     const b = (l: LeagueStore, tid: number) => l.teams.find((t) => t.tid === tid)!.budget;
     const out = executeTransfer(base, pid, from, to, 2_000_000, 500_000, base.season, "summer");
-    expect(b(out, from) - b(base, from)).toBe(2_000_000);
+    // Mid-season the seller also gets back his wage share for the matchdays
+    // still to play, on the contract it paid (not the buyer's charge param).
+    const refund = acquisitionWageCharge(base, base.players.find((p) => p.pid === pid)!);
+    expect(refund).toBeGreaterThan(0);
+    expect(b(out, from) - b(base, from)).toBe(2_000_000 + refund);
     expect(b(out, to) - b(base, to)).toBe(-2_500_000);
   });
 });

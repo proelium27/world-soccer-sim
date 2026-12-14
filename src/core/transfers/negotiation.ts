@@ -7,6 +7,7 @@ import { transferWindowState } from "./window.js";
 import { trueTransferValue, perceivedTransferValue } from "../finance/valuation.js";
 import { clampBudget, financeScaleFor } from "../finance/budget.js";
 import { midSeasonWage, remainingSeasonShare } from "../finance/midSeasonWages.js";
+import { dealMatchday } from "../ai/marketRounds.js";
 import { mulberry32 } from "../../engine/rng.js";
 import { keepsDepthFloor } from "../freeAgency.js";
 import { wouldRefuseExtension } from "../ai/breakoutRefusal.js";
@@ -80,10 +81,10 @@ export interface CompletedTransfer {
   /** True when a loaned player returns to his parent club at loan end (fee is always 0). */
   loanReturn?: boolean;
   /**
-   * The matchday the deal was done on, for an AI↔AI deal from an in-season
-   * market round (runAITransferMarket). Absent on everything else, which is
-   * placed by its window alone (summer before matchday 1, winter at the
-   * window's opening matchday).
+   * The matchday the deal was done on (before that matchday's games), for an
+   * in-season deal: an AI↔AI market round or one of the user's own transfers
+   * or loans. Absent on offseason business, free-agent signings and older
+   * saves, which are placed by their window alone.
    */
   matchday?: number;
 }
@@ -391,7 +392,7 @@ export function executeTransfer(
     ],
     transfers: [
       ...league.transfers,
-      { pid, fromTid, toTid, fee, season, window },
+      { pid, fromTid, toTid, fee, season, window, ...dealMatchday(league) },
     ],
   };
 }

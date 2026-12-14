@@ -5,6 +5,8 @@ import {
   WINTER_WINDOW_OPEN_MATCHDAY,
 } from "../calendar.js";
 import type { TransferWindowKind } from "../transfers/window.js";
+import { nextMatchday } from "../transfers/window.js";
+import type { LeagueStore } from "../leagueState.js";
 
 /**
  * In-season AI↔AI market rounds.
@@ -76,10 +78,19 @@ export function roundSeed(lid: number, season: number, matchday: number): number
 }
 
 /**
- * Which rounds are due when a sim reaches `matchday`: every round day of that
- * matchday's window up to and including it that hasn't run yet this season.
+ * Which rounds are due when a sim reaches `matchday`: every round day up to and
+ * including it that hasn't run yet this season, in order, from
+ *   - the window `matchday` is in, and
+ *   - a window that has already started (the marker is inside or past its
+ *     first day) but whose later days were skipped.
  * Catch-up rather than "this matchday only", so a matchday on which no game is
- * scheduled anywhere can never skip its round.
+ * scheduled anywhere can never skip its round. The second case is what keeps
+ * deadline day when it has no fixtures: a world of 10-club divisions plays
+ * matchdays 21 and 23 but not 22, so the sim jumps straight past the window.
+ *
+ * A window the sim never entered at all is not caught up afterwards: that only
+ * happens to a save that was loaded partway through a season, and running a
+ * closed window's market then would log business on days long gone.
  *
  * `lastRun` is the persisted marker of the last round run (LeagueStore
  * `aiMarketLastRound`); a marker from another season counts as none.
@@ -89,10 +100,15 @@ export function dueRoundDays(
   season: number,
   lastRun: { season: number; matchday: number } | null,
 ): number[] {
-  const window = roundWindowOn(matchday);
-  if (window === null) return [];
+  const current = roundWindowOn(matchday);
   const after = lastRun && lastRun.season === season ? lastRun.matchday : 0;
-  return marketRoundDays(window).filter((d) => d <= matchday && d > after);
+  const due: number[] = [];
+  for (const window of ["summer", "winter"] as const) {
+    const days = marketRoundDays(window);
+    if (window !== current && after < days[0]) continue;
+    for (const d of days) if (d <= matchday && d > after) due.push(d);
+  }
+  return due;
 }
 
 /** True for a deal done in a window's last in-season round (deadline day). */
@@ -100,4 +116,18 @@ export function isDeadlineDayDeal(t: { window: TransferWindowKind; matchday?: nu
   if (t.matchday === undefined) return false;
   const days = marketRoundDays(t.window);
   return t.matchday === days[days.length - 1];
+}
+
+/**
+ * The matchday stamp for a deal the user does right now: `{ matchday }` during
+ * the season (the next matchday to be played, the same day an AI round on it
+ * runs before), nothing in the offseason. Spread into a CompletedTransfer so
+ * the user's in-season deals sort on the same clock as the AI's rounds.
+ */
+export function dealMatchday(
+  league: Pick<LeagueStore, "phase" | "schedule">,
+): { matchday?: number } {
+  if (league.phase !== "regular") return {};
+  const md = nextMatchday(league);
+  return md === null ? {} : { matchday: md };
 }

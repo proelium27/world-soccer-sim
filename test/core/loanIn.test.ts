@@ -302,7 +302,9 @@ describe("what a loan costs the user", () => {
       const after = requestLoan(league, row.player.pid, 1);
       const parentBefore = league.teams.find((t) => t.tid === row.parentTid)!.budget;
       const parentAfter = after.teams.find((t) => t.tid === row.parentTid)!.budget;
-      expect(parentAfter - parentBefore).toBe(row.fee);
+      // The fee, plus his wages for the matchdays still to play, which the
+      // parent paid up front at season start.
+      expect(parentAfter - parentBefore).toBe(row.fee + acquisitionWageCharge(league, row.player));
     }
   });
 });

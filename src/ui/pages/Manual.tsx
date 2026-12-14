@@ -2988,11 +2988,12 @@ export function Manual() {
             start. Whatever's left is genuinely yours to spend, on transfer fees, mid-season
             signings, and scouting. Because wages are paid up front, a player who changes clubs
             during the season brings the rest of his season&apos;s wages with him: the buying club
-            pays his salary for the matchdays still to play (a little over half of it in the winter
-            window, nearly all of it in August), on top of any fee, and the selling club gets that
-            same amount back. Loans work the same way. So every club pays for exactly the matchdays
-            a player spends with it, whether that&apos;s you or the AI. A free-agent signing during
-            the season still charges his full season salary up front.
+            pays his salary for the matchdays still to play (about half of it in the winter window,
+            from 55% on matchday 18 down to 45% on deadline day, and nearly all of it in August), on
+            top of any fee, and the selling club gets that same amount back. Your loans work the
+            same way, with the parent club getting the share back. So on every transfer, yours or
+            the AI&apos;s, each club pays for exactly the matchdays a player spends with it. A
+            free-agent signing during the season still charges his full season salary up front.
           </p>
           <p>At season's end, the settlement adds and subtracts the rest:</p>
           <ul>

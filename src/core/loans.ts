@@ -6,6 +6,7 @@ import type { TransferWindowKind } from "./transfers/window.js";
 import type { Competition } from "./competitions.js";
 import { tierOf } from "./competitions.js";
 import { transferWindowState } from "./transfers/window.js";
+import { dealMatchday } from "./ai/marketRounds.js";
 import {
   windowSeed, departsAtRollover, acquisitionWageCharge, hasRosterRoom,
 } from "./transfers/negotiation.js";
@@ -135,7 +136,7 @@ export function executeLoan(
     activeLoans: [...league.activeLoans, loan],
     transfers: [
       ...league.transfers,
-      { pid, fromTid: parentTid, toTid: loaneeTid, fee, season: startSeason, window, loanSeasons: seasons },
+      { pid, fromTid: parentTid, toTid: loaneeTid, fee, season: startSeason, window, loanSeasons: seasons, ...dealMatchday(league) },
     ],
   };
 }

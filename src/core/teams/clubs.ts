@@ -1307,10 +1307,17 @@ export function assignAIFormations(
   teams: StoredTeam[],
   players: Player[],
   userTid: number,
+  /**
+   * Only re-pick for these clubs (everyone else passes through by reference).
+   * The in-season market rounds use it: re-picking all ~900 clubs costs ~1-2s,
+   * and a round only changes the squads of the clubs that traded in it.
+   */
+  only?: ReadonlySet<number>,
 ): StoredTeam[] {
   const byPid = new Map(players.map((p) => [p.pid, p]));
   return teams.map((t) => {
     if (t.tid === userTid) return t;
+    if (only && !only.has(t.tid)) return t;
     const roster = t.roster
       .map((pid) => byPid.get(pid))
       .filter((p): p is Player => p !== undefined);

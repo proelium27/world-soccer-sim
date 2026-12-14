@@ -329,6 +329,7 @@ export function simThrough(
     // the rosters every subsequent matchday is played with. User excluded.
     for (const roundDay of dueRoundDays(matchday, league.season, aiMarketLastRound)) {
       const window = roundWindowOn(roundDay)!;
+      const loggedBefore = transfers.length;
       const market = runAITransferMarket(
         currentTeams, currentPlayers, activeLoans, transfers, league.season,
         [...league.played, ...newResults], window, "regular",
@@ -366,8 +367,19 @@ export function simThrough(
       // Each AI club re-picks the formation that fields its strongest XI now
       // that it has its new signings (mirrors the summer-window refresh done in
       // simOffseason). The user's choice is left untouched. Flows into the
-      // leagueMatchData recompute below.
-      currentTeams = assignAIFormations(currentTeams, currentPlayers, league.meta.userTid);
+      // leagueMatchData recompute below. The winter window's opening round
+      // refreshes every club, as the single winter market always did; every
+      // other round only the clubs that bought, sold or loaned in it, since a
+      // full pass costs ~1-2s and nothing else changed.
+      const traded = new Set<number>();
+      for (const t of transfers.slice(loggedBefore)) {
+        traded.add(t.fromTid);
+        traded.add(t.toTid);
+      }
+      currentTeams = assignAIFormations(
+        currentTeams, currentPlayers, league.meta.userTid,
+        roundDay === WINTER_WINDOW_OPEN_MATCHDAY ? undefined : traded,
+      );
 
       aiMarketLastRound = { season: league.season, matchday: roundDay };
     }
