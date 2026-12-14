@@ -19,21 +19,25 @@ const LENGTH_OPTIONS = Array.from(
   (_, i) => EXTENSION_LENGTH_USER_MIN + i,
 );
 
-/** How he comes across, so you can read him (personalTerms.ts openingDemand). */
+/**
+ * How he haggles over money, so you can read him (personalTerms.ts). Worded
+ * apart from the Interest tag beside it (Keen / Open / Reluctant), which is how
+ * he feels about the club, not about the wage. Every mood says where he walks.
+ */
 const MOOD_COPY: Record<TermsMood, { label: string; detail: string; tone: string }> = {
   keen: {
-    label: "Keen to make it work",
-    detail: "he'll give real ground if you're reasonable.",
+    label: "Flexible on wages",
+    detail: "he'll come a long way down and only walks if you're well short.",
     tone: "text-success",
   },
   open: {
-    label: "Open to a deal",
-    detail: "he'll meet you partway, more if your offer is close.",
+    label: "Will meet you partway",
+    detail: "come in clearly short and he walks, and each offer he turns down nudges his price up.",
     tone: "text-body",
   },
   hard: {
-    label: "Hard to convince",
-    detail: "he knows his worth and won't come down much. Lowball him and he walks.",
+    label: "Holding out for his number",
+    detail: "he'll barely move, walks if you're even a little short, and every offer he turns down costs you.",
     tone: "text-warning",
   },
 };
@@ -129,7 +133,7 @@ export function PersonalTermsPanel({
           <> For {seasons(length)} he&apos;d open at {formatWeeklyWage(askForLength)}.</>
         )}
         {" "}{roundsLeft === 1
-          ? "Last chance: one more offer."
+          ? "Last chance: if this offer isn't enough, he walks."
           : terms.offers.length === 0
             ? `He'll hear ${roundsLeft} offers.`
             : `He'll hear ${roundsLeft} more offers.`}

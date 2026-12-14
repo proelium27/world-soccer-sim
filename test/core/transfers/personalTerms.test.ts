@@ -17,7 +17,8 @@ import { spendPolicy } from "../../../src/core/finance/debt.js";
 import { financeScaleFor } from "../../../src/core/finance/budget.js";
 import type { Player } from "../../../src/core/players/types.js";
 import {
-  TERMS_MAX_ROUNDS, TERMS_LENGTH_PREMIUM, TERMS_MOOD_KEEN_FLEX, TERMS_MOOD_OPEN_FLEX,
+  TERMS_MAX_ROUNDS, TERMS_LENGTH_PREMIUM, TERMS_MOOD_KEEN_GIVE, TERMS_MOOD_OPEN_GIVE,
+  TERMS_MIN_RAISE,
 } from "../../../src/core/constants.js";
 import { INTEREST_KEEN } from "../../../src/core/transfers/playerChoice.js";
 
@@ -63,14 +64,18 @@ function fakePlayer(ovr: number, salary: number, born = 1999, expiresSeason = 20
 const MID = Array.from({ length: TERMS_ROLL_COUNT }, () => 0.5);
 const S = 2025;
 
+/** The share of his raise (ask over current pay) he'll give up. */
+const giveOf = (d: { ask: { salary: number }; floor: number }, current: number) =>
+  1 - (d.floor - current) / (d.ask.salary - current);
+
 describe("openingDemand: the haggle differs per player", () => {
-  it("never moves for a pay cut, even keen, at full flex, after rounding", () => {
-    // $40,040/wk would round down to $40,000.
+  it("never moves for nothing: his floor is at least his pay plus the minimum raise, after rounding", () => {
+    // $40,040/wk: rounding to the nearest $100 must not undercut the minimum.
     const p = fakePlayer(60, 52 * 40_040);
     const d = openingDemand(p, S, 0.5, 0, [1, ...MID.slice(1)]);
-    expect(d.ask.salary).toBeGreaterThanOrEqual(p.contract.salary);
-    expect(d.floor).toBeGreaterThanOrEqual(p.contract.salary);
-    expect(d.minSalary).toBe(p.contract.salary);
+    expect(d.minSalary).toBeGreaterThanOrEqual(p.contract.salary * (1 + TERMS_MIN_RAISE));
+    expect(d.floor).toBeGreaterThanOrEqual(d.minSalary);
+    expect(d.ask.salary).toBeGreaterThan(d.floor);
   });
 
   it("starts from the higher of his pay and the standard rate", () => {
@@ -80,49 +85,52 @@ describe("openingDemand: the haggle differs per player", () => {
     expect(d.ask.lengthSeasons).toBe(contractTerms(p, S).lengthSeasons);
   });
 
-  it("a lukewarm player wants a bigger raise than a keen one", () => {
+  it("a lukewarm player needs much more and gives up less of his raise than a keen one", () => {
     const p = fakePlayer(80, 52 * 30_000);
     const keen = openingDemand(p, S, INTEREST_KEEN, 0.5, MID);
     const cool = openingDemand(p, S, -0.04, 0.5, MID);
-    expect(cool.ask.salary / keen.ask.salary).toBeGreaterThan(1.15);
-    // ...and gives less ground.
-    expect(1 - cool.floor / cool.ask.salary).toBeLessThan(1 - keen.floor / keen.ask.salary);
+    expect(cool.ask.salary).toBeGreaterThan(keen.ask.salary);
+    expect(cool.floor / keen.floor).toBeGreaterThan(1.15);
+    expect(giveOf(cool, p.contract.salary)).toBeLessThan(giveOf(keen, p.contract.salary) - 0.4);
   });
 
-  it("a star asks more and gives less than a squad player", () => {
-    const star = openingDemand(fakePlayer(91, 52 * 30_000), S, 0.05, 0.5, MID);
-    const squad = openingDemand(fakePlayer(72, 52 * 30_000), S, 0.05, 0.5, MID);
-    expect(star.ask.salary).toBeGreaterThan(squad.ask.salary);
-    expect(1 - star.floor / star.ask.salary).toBeLessThan(1 - squad.floor / squad.ask.salary);
+  it("a star asks far more and gives up less of it than a squad player", () => {
+    const pay = 52 * 30_000;
+    const star = openingDemand(fakePlayer(91, pay), S, 0.05, 0.5, MID);
+    const squad = openingDemand(fakePlayer(72, pay), S, 0.05, 0.5, MID);
+    expect(star.ask.salary / squad.ask.salary).toBeGreaterThan(1.3);
+    expect(giveOf(star, pay)).toBeLessThan(giveOf(squad, pay));
   });
 
-  it("a veteran on an expiring deal gives more ground than a prime player tied down", () => {
-    const vet = openingDemand(fakePlayer(78, 52 * 25_000, S - 33, S + 1), S, 0.05, 0.5, MID);
-    const prime = openingDemand(fakePlayer(78, 52 * 25_000, S - 25, S + 3), S, 0.05, 0.5, MID);
-    expect(1 - vet.floor / vet.ask.salary).toBeGreaterThan(1 - prime.floor / prime.ask.salary + 0.05);
+  it("a veteran on an expiring deal gives up more of his raise than a prime player tied down", () => {
+    const pay = 52 * 25_000;
+    const vet = openingDemand(fakePlayer(78, pay, S - 33, S + 1), S, 0.05, 0.5, MID);
+    const prime = openingDemand(fakePlayer(78, pay, S - 25, S + 3), S, 0.05, 0.5, MID);
+    expect(giveOf(vet, pay)).toBeGreaterThan(giveOf(prime, pay) + 0.15);
   });
 
   it("temperament alone separates two otherwise identical players", () => {
     const p = fakePlayer(80, 52 * 30_000);
     const easy = openingDemand(p, S, 0.05, 0, MID);
     const hard = openingDemand(p, S, 0.05, 1, MID);
-    expect(hard.ask.salary / easy.ask.salary).toBeGreaterThan(1.2);
-    expect(hard.floor).toBeGreaterThan(easy.floor);
+    expect(hard.ask.salary / easy.ask.salary).toBeGreaterThan(1.15);
+    expect(hard.floor / easy.floor).toBeGreaterThan(1.2);
   });
 
-  it("his mood follows how far he'll come down, and a cheap keen player isn't 'hard'", () => {
+  it("his mood follows his give, and sets where he walks and how his price climbs", () => {
     for (const [appeal, temper] of [[INTEREST_KEEN, 0], [0.02, 0.5], [-0.04, 1]] as const) {
-      // Paid well under the standard rate, so the no-pay-cut clamp doesn't bind.
-      const d = openingDemand(fakePlayer(84, 52 * 1_000), S, appeal, temper, MID);
-      const give = 1 - d.floor / d.ask.salary;
-      expect(d.mood).toBe(give >= TERMS_MOOD_KEEN_FLEX - 0.005 ? "keen"
-        : give >= TERMS_MOOD_OPEN_FLEX - 0.005 ? "open" : "hard");
+      const pay = 52 * 1_000;
+      const d = openingDemand(fakePlayer(84, pay), S, appeal, temper, MID);
+      const give = giveOf(d, pay);
+      expect(d.mood).toBe(give >= TERMS_MOOD_KEEN_GIVE - 0.01 ? "keen"
+        : give >= TERMS_MOOD_OPEN_GIVE - 0.01 ? "open" : "hard");
     }
     const keen = openingDemand(fakePlayer(70, 52 * 10_000, S - 33, S + 1), S, INTEREST_KEEN, 0, MID);
     const hard = openingDemand(fakePlayer(90, 52 * 70_000), S, -0.04, 1, MID);
     expect(keen.mood).toBe("keen");
     expect(hard.mood).toBe("hard");
     expect(hard.lowball).toBeGreaterThan(keen.lowball);
+    expect(hard.irritation).toBeGreaterThan(keen.irritation);
   });
 
   it("temperament is fixed per save and player", () => {
@@ -142,7 +150,7 @@ describe("respondToTerms", () => {
   // A prime-age player on a small current wage, open to a deal.
   const terms = {
     ask: { salary: 52 * 100_000, lengthSeasons: 3 }, floor: 52 * 90_000, age: 26, minSalary: 0,
-    lowball: 0.8, concede: [0.4, 0.4, 0.4], margin: [0.02, 0.02, 0.02],
+    lowball: 0.8, concede: [0.4, 0.4, 0.4], margin: [0.2, 0.2, 0.2], irritation: 0,
     offers: [] as { salary: number; lengthSeasons: number }[],
     counter: null as { salary: number; lengthSeasons: number } | null,
   };
@@ -182,7 +190,7 @@ describe("respondToTerms", () => {
 
   it("walks below his own lowball line, which depends on his mood", () => {
     const low = Math.floor(terms.floor * 0.8) - 52;
-    expect(respondToTerms(terms, { salary: low, lengthSeasons: 3 })).toEqual({ kind: "walked" });
+    expect(respondToTerms(terms, { salary: low, lengthSeasons: 3 })).toEqual({ kind: "walked", reason: "lowball" });
     expect(respondToTerms({ ...terms, lowball: 0.7 }, { salary: low, lengthSeasons: 3 }).kind).toBe("countered");
   });
 
@@ -204,10 +212,27 @@ describe("respondToTerms", () => {
     }
   });
 
-  it("when a counter would cross his need, he stops a rolled margin above it", () => {
+  it("a counter always keeps a rolled share of the gap, so his counter is never his floor", () => {
     const close = respondToTerms({ ...terms, concede: [1, 1, 1] }, { salary: terms.floor - 52 * 100, lengthSeasons: 3 });
     if (close.kind !== "countered") throw new Error("expected a counter");
-    expect(close.counter.salary).toBe(roundSalary(terms.floor * 1.02));
+    expect(close.counter.salary).toBe(roundSalary(terms.floor + (terms.ask.salary - terms.floor) * 0.2));
+  });
+
+  it("each offer he turns down nudges his price up by his irritation", () => {
+    const irritable = { ...terms, irritation: 0.05 };
+    const o1 = { salary: Math.round(terms.floor * 0.9), lengthSeasons: 3 };
+    // Exactly his original floor no longer signs him once he has turned one down.
+    expect(respondToTerms(irritable, { salary: terms.floor, lengthSeasons: 3 }).kind).toBe("accepted");
+    expect(respondToTerms({ ...irritable, offers: [o1] }, { salary: terms.floor, lengthSeasons: 3 }).kind)
+      .not.toBe("accepted");
+  });
+
+  it("says why he walked", () => {
+    const o = { salary: Math.round(terms.floor * 0.9), lengthSeasons: 3 };
+    expect(respondToTerms({ ...terms, offers: [o] }, o)).toEqual({ kind: "walked", reason: "notImproving" });
+    const offers = [o, { salary: Math.round(terms.floor * 0.92), lengthSeasons: 3 }];
+    expect(respondToTerms({ ...terms, offers }, { salary: Math.round(terms.floor * 0.95), lengthSeasons: 3 }))
+      .toEqual({ kind: "walked", reason: "outOfOffers" });
   });
 
   it("each counter starts from his last one and runs out of patience", () => {
@@ -261,7 +286,10 @@ describe("the personal-terms stage", () => {
 
   it("a counter can be accepted, and signs at his counter", () => {
     const { league, pid, terms } = atTerms();
-    const countered = offerPersonalTerms(league, pid, Math.round(terms.floor * 0.9), terms.ask.lengthSeasons);
+    // Just inside his walk line, so he counters whatever his mood.
+    const countered = offerPersonalTerms(
+      league, pid, Math.ceil(terms.floor * (terms.lowball + 0.01)), terms.ask.lengthSeasons,
+    );
     const n = currentNegotiations(countered).find((x) => x.pid === pid)!;
     expect(n.status).toBe("terms");
     expect(n.terms!.counter).not.toBeNull();

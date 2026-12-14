@@ -834,6 +834,7 @@ export function offerPersonalTerms(
       ...terms,
       offers: [...terms.offers, offer],
       counter: outcome.kind === "countered" ? outcome.counter : null,
+      ...(outcome.kind === "walked" ? { walkReason: outcome.reason } : {}),
     },
   };
   return { ...league, negotiations: upsertNegotiation(league, next) };

@@ -42,13 +42,14 @@ import { INTEREST_KEEN, INTEREST_RELUCTANT } from "./playerChoice.js";
 import {
   TERMS_STAR_OVR_LO, TERMS_STAR_OVR_HI,
   TERMS_RAISE_BASE, TERMS_RAISE_STAR, TERMS_RAISE_COOL, TERMS_RAISE_TEMPER,
-  TERMS_FLEX_BASE, TERMS_FLEX_KEEN, TERMS_FLEX_VETERAN, TERMS_FLEX_EXPIRING, TERMS_FLEX_NONSTAR,
-  TERMS_FLEX_CALM, TERMS_FLEX_JITTER, TERMS_FLEX_MIN, TERMS_FLEX_MAX,
+  TERMS_GIVE_BASE, TERMS_GIVE_KEEN, TERMS_GIVE_VETERAN, TERMS_GIVE_EXPIRING, TERMS_GIVE_NONSTAR,
+  TERMS_GIVE_CALM, TERMS_GIVE_JITTER, TERMS_GIVE_MIN, TERMS_GIVE_MAX, TERMS_MIN_RAISE,
   TERMS_VETERAN_FLEX_AGE_LO, TERMS_VETERAN_FLEX_AGE_HI,
-  TERMS_MOOD_KEEN_FLEX, TERMS_MOOD_OPEN_FLEX,
-  TERMS_LOWBALL_KEEN, TERMS_LOWBALL_OPEN, TERMS_LOWBALL_HARD,
+  TERMS_MOOD_KEEN_GIVE, TERMS_MOOD_OPEN_GIVE,
+  TERMS_WALK_KEEN, TERMS_WALK_OPEN, TERMS_WALK_HARD,
   TERMS_CONCEDE_KEEN, TERMS_CONCEDE_OPEN, TERMS_CONCEDE_HARD, TERMS_CONCEDE_NOISE,
-  TERMS_COUNTER_MARGIN,
+  TERMS_IRRITATION_KEEN, TERMS_IRRITATION_OPEN, TERMS_IRRITATION_HARD,
+  TERMS_COUNTER_MARGIN_MIN, TERMS_COUNTER_MARGIN_MAX,
   TERMS_LENGTH_PREMIUM,
   TERMS_YOUNG_AGE, TERMS_VETERAN_AGE, TERMS_YOUNG_LONG_PREMIUM, TERMS_YOUNG_SHORT_PREMIUM,
   TERMS_VETERAN_LONG_DISCOUNT,
@@ -67,8 +68,15 @@ export const TERMS_SEED_SALT = 11;
 /** hashInts tag for a player's temperament stream (per save and player, never per window). */
 const TEMPERAMENT_STREAM = 0x7e3a11;
 
-/** How he comes across in talks, shown in the panel. */
+/**
+ * How he haggles, shown in the panel: "keen" flexible on wages, "open" will
+ * meet you partway, "hard" holding out for his number. (Not the Interest tag,
+ * which is how he feels about the club; this is how he feels about money.)
+ */
 export type TermsMood = "keen" | "open" | "hard";
+
+/** Why he walked, so the page can say so. */
+export type WalkReason = "lowball" | "notImproving" | "outOfOffers";
 
 /** A contract offer: per-season salary (shown weekly) and length in seasons. */
 export interface TermsOffer {
@@ -88,25 +96,37 @@ export interface PersonalTerms {
   floor: number;
   /** His age when talks opened; sets how he values contract length. */
   age: number;
-  /** His salary before the move. No length trade-off takes him below it. */
+  /**
+   * The least he'll ever sign for: his pay before the move plus
+   * TERMS_MIN_RAISE. No length trade-off takes him below it.
+   */
   minSalary: number;
-  /** How he comes across (shown). Sets lowball and concede. */
+  /** How he haggles (shown). Sets lowball and concede. */
   mood: TermsMood;
-  /** An offer under this fraction of what he needs ends talks. Hidden. */
+  /** An offer under this fraction of what he needs ends talks (his walk line). Hidden. */
   lowball: number;
   /** Share of the gap to your offer each counter gives up, per round (noise included). Hidden. */
   concede: number[];
-  /** Where in [0, TERMS_COUNTER_MARGIN) above his need a counter stops, per round. Hidden. */
+  /** How much what he needs rises per offer he turns down (TERMS_IRRITATION_*). Hidden. */
+  irritation: number;
+  /** Share of the need-to-ask gap a counter always keeps, per round (TERMS_COUNTER_MARGIN_*). Hidden. */
   margin: number[];
   /** The user's wage offers, most recent last. */
   offers: TermsOffer[];
   /** His current counter, which he will sign right now. */
   counter: TermsOffer | null;
+  /** Set when he walked, for the page's message. */
+  walkReason?: WalkReason;
 }
 
 /** Round a season salary to a weekly wage in hundreds, the way contracts are quoted. */
 export function roundSalary(seasonSalary: number): number {
   return Math.round(seasonSalary / WEEKS_PER_SEASON / 100) * 100 * WEEKS_PER_SEASON;
+}
+
+/** roundSalary, but never down: for a lower bound that rounding mustn't undercut. */
+function roundUpSalary(seasonSalary: number): number {
+  return Math.ceil(seasonSalary / WEEKS_PER_SEASON / 100) * 100 * WEEKS_PER_SEASON;
 }
 
 /** True if a length is one the user may offer (the same range as an extension). */
@@ -150,27 +170,26 @@ export function openingDemand(
   appeal: number,
   temperament: number,
   rolls: number[],
-): Pick<PersonalTerms, "ask" | "floor" | "age" | "minSalary" | "mood" | "lowball" | "concede" | "margin"> {
+): Pick<PersonalTerms,
+  "ask" | "floor" | "age" | "minSalary" | "mood" | "lowball" | "concede" | "margin" | "irritation"> {
   const sig = termsSignals(player, season, appeal, temperament);
   const standard = contractTerms(player, season);
   const current = player.contract.salary;
+  const least = roundUpSalary(current * (1 + TERMS_MIN_RAISE));
   const raise = TERMS_RAISE_BASE + TERMS_RAISE_STAR * sig.star
     + TERMS_RAISE_COOL * (1 - sig.keen) ** 2 + TERMS_RAISE_TEMPER * sig.temperament;
-  // Clamped to his current pay AFTER rounding, so rounding to the nearest
-  // $100/wk can't sneak him a pay cut.
-  const askSalary = Math.max(current, roundSalary(Math.max(standard.salary, current) * (1 + raise)));
-  const flex = Math.max(TERMS_FLEX_MIN, Math.min(TERMS_FLEX_MAX,
-    TERMS_FLEX_BASE + TERMS_FLEX_KEEN * sig.keen + TERMS_FLEX_VETERAN * sig.veteran
-    + TERMS_FLEX_EXPIRING * sig.expiring + TERMS_FLEX_NONSTAR * (1 - sig.star)
-    + TERMS_FLEX_CALM * (1 - sig.temperament)
-    + TERMS_FLEX_JITTER * (2 * (rolls[0] ?? 0.5) - 1),
+  const askSalary = Math.max(least, roundSalary(Math.max(standard.salary, current) * (1 + raise)));
+  // The share of his raise he'll give up. Measured on the raise, not the ask,
+  // so the floor stays above his current pay instead of clamping to it.
+  const give = Math.max(TERMS_GIVE_MIN, Math.min(TERMS_GIVE_MAX,
+    TERMS_GIVE_BASE + TERMS_GIVE_KEEN * sig.keen + TERMS_GIVE_VETERAN * sig.veteran
+    + TERMS_GIVE_EXPIRING * sig.expiring + TERMS_GIVE_NONSTAR * (1 - sig.star)
+    + TERMS_GIVE_CALM * (1 - sig.temperament)
+    + TERMS_GIVE_JITTER * (2 * (rolls[0] ?? 0.5) - 1),
   ));
-  const floor = Math.min(askSalary, Math.max(current, roundSalary(askSalary * (1 - flex))));
-  // The label is read off his willingness to give (flex), before the
-  // no-pay-cut clamp: a keen player whose ask is already barely over his pay
-  // can't come down far, but he isn't hard to convince either.
-  const mood: TermsMood = flex >= TERMS_MOOD_KEEN_FLEX ? "keen"
-    : flex >= TERMS_MOOD_OPEN_FLEX ? "open" : "hard";
+  const floor = Math.min(askSalary, Math.max(least, roundSalary(current + (askSalary - current) * (1 - give))));
+  const mood: TermsMood = give >= TERMS_MOOD_KEEN_GIVE ? "keen"
+    : give >= TERMS_MOOD_OPEN_GIVE ? "open" : "hard";
   const baseConcede = mood === "keen" ? TERMS_CONCEDE_KEEN
     : mood === "open" ? TERMS_CONCEDE_OPEN : TERMS_CONCEDE_HARD;
   const concede: number[] = [];
@@ -178,18 +197,20 @@ export function openingDemand(
   for (let r = 0; r < TERMS_MAX_ROUNDS; r++) {
     const noise = rolls[1 + 2 * r] ?? 0.5;
     concede.push(clamp01(baseConcede + TERMS_CONCEDE_NOISE * (2 * noise - 1)));
-    margin.push((rolls[2 + 2 * r] ?? 0.5) * TERMS_COUNTER_MARGIN);
+    margin.push(TERMS_COUNTER_MARGIN_MIN
+      + (rolls[2 + 2 * r] ?? 0.5) * (TERMS_COUNTER_MARGIN_MAX - TERMS_COUNTER_MARGIN_MIN));
   }
   return {
     ask: { salary: askSalary, lengthSeasons: standard.lengthSeasons },
     floor,
     age: sig.age,
-    minSalary: current,
+    minSalary: least,
     mood,
-    lowball: mood === "keen" ? TERMS_LOWBALL_KEEN
-      : mood === "open" ? TERMS_LOWBALL_OPEN : TERMS_LOWBALL_HARD,
+    lowball: mood === "keen" ? TERMS_WALK_KEEN : mood === "open" ? TERMS_WALK_OPEN : TERMS_WALK_HARD,
     concede,
     margin,
+    irritation: mood === "keen" ? TERMS_IRRITATION_KEEN
+      : mood === "open" ? TERMS_IRRITATION_OPEN : TERMS_IRRITATION_HARD,
   };
 }
 
@@ -248,7 +269,7 @@ export function offerStrength(
 export type TermsOutcome =
   | { kind: "accepted"; terms: TermsOffer }
   | { kind: "countered"; counter: TermsOffer }
-  | { kind: "walked" };
+  | { kind: "walked"; reason: WalkReason };
 
 /**
  * Where he stands at a given length right now: his last counter (moved to that
@@ -269,36 +290,43 @@ function standingAt(terms: Pick<PersonalTerms, "ask" | "age" | "minSalary" | "co
  * A counter gives up a share of the distance from where he stood to what he
  * needs. The share is his mood's `concede` with per-round noise, scaled up the
  * closer your offer came, so a better offer moves him further, and the number
- * he lands on never pins down his bottom line. He never counters under what
- * he needs plus a small rolled margin.
+ * he lands on never pins down his bottom line. A counter always keeps a rolled
+ * share of the gap between his need and his ask, so naming the right number
+ * yourself beats waiting for him to come down.
  *
  * Offers at different lengths are compared as a fraction of what he needs at
  * that length, so trading a year of contract for wage counts as movement.
  */
 export function respondToTerms(
   terms: Pick<PersonalTerms,
-    "ask" | "floor" | "age" | "minSalary" | "offers" | "counter" | "lowball" | "concede" | "margin">,
+    "ask" | "floor" | "age" | "minSalary" | "offers" | "counter" | "lowball" | "concede" | "margin"
+    | "irritation">,
   offer: TermsOffer,
 ): TermsOutcome {
-  const need = needAt(terms, offer.lengthSeasons);
+  // Each offer he has already turned down has nudged his number up.
+  const need = Math.min(
+    askAt(terms, offer.lengthSeasons),
+    roundSalary(needAt(terms, offer.lengthSeasons) * (1 + (terms.irritation ?? 0) * terms.offers.length)),
+  );
   if (offer.salary >= need) return { kind: "accepted", terms: offer };
-  if (offer.salary < need * terms.lowball) return { kind: "walked" };
+  if (offer.salary < need * terms.lowball) return { kind: "walked", reason: "lowball" };
   const ratio = offerStrength(terms, offer);
   const bestPrior = terms.offers.length > 0
     ? Math.max(...terms.offers.map((o) => offerStrength(terms, o)))
     : null;
-  if (bestPrior !== null && ratio <= bestPrior) return { kind: "walked" };
+  if (bestPrior !== null && ratio <= bestPrior) return { kind: "walked", reason: "notImproving" };
   const round = terms.offers.length;
-  if (round + 1 >= TERMS_MAX_ROUNDS) return { kind: "walked" };
+  if (round + 1 >= TERMS_MAX_ROUNDS) return { kind: "walked", reason: "outOfOffers" };
   const standing = standingAt(terms, offer.lengthSeasons);
   // How close your offer came, from his walk-away line (0) to what he needs (1).
   const walkLine = need * terms.lowball;
   const closeness = Math.max(0, Math.min(1, (offer.salary - walkLine) / Math.max(1, need - walkLine)));
   // He gives up a noisy share of the distance to his need, more the closer you
   // came. You see where he lands, never the need it was measured against.
-  const share = (terms.concede[round] ?? 0.4) * (0.4 + 0.6 * closeness);
+  const share = (terms.concede[round] ?? 0.3) * (0.3 + 0.7 * closeness);
   const moved = standing - share * Math.max(0, standing - need);
-  const stop = need * (1 + (terms.margin[round] ?? 0));
+  const gap = Math.max(0, askAt(terms, offer.lengthSeasons) - need);
+  const stop = need + gap * (terms.margin[round] ?? TERMS_COUNTER_MARGIN_MIN);
   const salary = Math.min(standing, Math.max(roundSalary(Math.max(moved, stop)), need));
   return { kind: "countered", counter: { salary, lengthSeasons: offer.lengthSeasons } };
 }

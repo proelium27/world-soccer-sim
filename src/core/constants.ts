@@ -2756,53 +2756,76 @@ export const TERMS_STAR_OVR_LO = 65 + OVR_SCALE_SHIFT;
 export const TERMS_STAR_OVR_HI = 80 + OVR_SCALE_SHIFT;
 /**
  * His raise over max(current pay, standard rate):
- * BASE + STAR*star + COOL*(1 - keenness)^2 + TEMPER*temperament. Squared so
- * the raise climbs steeply only as he nears Reluctant: a keen squad player
- * asks ~5-10% more, a lukewarm, hard-nosed star 60-70% more.
+ * BASE + STAR*star + COOL*(1 - keenness)^2 + TEMPER*temperament. Stars weigh
+ * most, so the best players are clearly the toughest; squared keenness makes
+ * the raise climb steeply only as he nears Reluctant.
  */
-export const TERMS_RAISE_BASE = 0.04;
-export const TERMS_RAISE_STAR = 0.2;
-export const TERMS_RAISE_COOL = 0.28;
-export const TERMS_RAISE_TEMPER = 0.26;
+export const TERMS_RAISE_BASE = 0.15;
+export const TERMS_RAISE_STAR = 0.45;
+export const TERMS_RAISE_COOL = 0.1;
+export const TERMS_RAISE_TEMPER = 0.25;
 /**
- * How far below his ask he'll really go, as a fraction of the ask:
+ * His GIVE: the share of that raise (ask minus current pay) he'll give up.
  * BASE + KEEN*keenness + VETERAN*(age 27->33 ramp) + EXPIRING*(deal ending) +
  * NONSTAR*(1 - star) + CALM*(1 - temperament), +/- JITTER rolled once per
- * window (windowSeed salt TERMS_SEED_SALT), clamped to MIN..MAX. Never below
- * his current pay.
+ * window (windowSeed salt TERMS_SEED_SALT), clamped to MIN..MAX. His floor is
+ * current + (ask - current) * (1 - give), and never under current pay plus
+ * TERMS_MIN_RAISE: nobody moves clubs for nothing, so offering his current
+ * wage never signs him. Measuring the give on the raise rather than the ask
+ * is what keeps the no-pay-cut clamp from binding (it bound for 63% of
+ * targets when the give was a share of the ask).
  */
-export const TERMS_FLEX_BASE = 0.04;
-export const TERMS_FLEX_KEEN = 0.12;
-export const TERMS_FLEX_VETERAN = 0.08;
-export const TERMS_FLEX_EXPIRING = 0.06;
-export const TERMS_FLEX_NONSTAR = 0.05;
-export const TERMS_FLEX_CALM = 0.06;
-export const TERMS_FLEX_JITTER = 0.03;
-export const TERMS_FLEX_MIN = 0.03;
-export const TERMS_FLEX_MAX = 0.4;
+export const TERMS_GIVE_BASE = 0.02;
+export const TERMS_GIVE_KEEN = 0.55;
+export const TERMS_GIVE_VETERAN = 0.15;
+export const TERMS_GIVE_EXPIRING = 0.1;
+export const TERMS_GIVE_NONSTAR = 0.1;
+export const TERMS_GIVE_CALM = 0.2;
+export const TERMS_GIVE_JITTER = 0.06;
+export const TERMS_GIVE_MIN = 0.05;
+export const TERMS_GIVE_MAX = 0.8;
+export const TERMS_MIN_RAISE = 0.03;
 export const TERMS_VETERAN_FLEX_AGE_LO = 27;
 export const TERMS_VETERAN_FLEX_AGE_HI = 33;
 /**
- * His mood, shown in the panel so you can read him, is read straight off his
- * flex (before the no-pay-cut clamp), so the label never contradicts how he
- * haggles: at or over MOOD_KEEN_FLEX he's keen to make it work, at or over
- * MOOD_OPEN_FLEX he's open to a deal, else hard to convince. The mood sets how
- * close to his need an offer must be before he walks (LOWBALL) and how much of
- * the distance to his need each counter gives up (CONCEDE, +/- CONCEDE_NOISE
- * rolled per round, scaled by how close your offer came), so counters never
- * reveal his bottom line.
+ * His mood, shown in the panel so you can read him, is read off his give: at
+ * or over MOOD_KEEN_GIVE he's flexible, at or over MOOD_OPEN_GIVE he'll meet
+ * you partway, else he's holding out. Reading it is worth real money, because
+ * the mood sets two things a script can't guess:
+ *  - WALK: an offer under this fraction of what he needs ends talks. A hard
+ *    player's line sits close to his need, so a speculative offer that a
+ *    flexible player would counter makes a hard one walk.
+ *  - CONCEDE: how much of the distance to his need each counter gives up
+ *    (+/- CONCEDE_NOISE per round, scaled by how close your offer came), so
+ *    waiting for counters costs more against a hard player.
  */
-export const TERMS_MOOD_KEEN_FLEX = 0.26;
-export const TERMS_MOOD_OPEN_FLEX = 0.17;
-export const TERMS_LOWBALL_KEEN = 0.7;
-export const TERMS_LOWBALL_OPEN = 0.8;
-export const TERMS_LOWBALL_HARD = 0.88;
-export const TERMS_CONCEDE_KEEN = 0.55;
-export const TERMS_CONCEDE_OPEN = 0.4;
-export const TERMS_CONCEDE_HARD = 0.25;
-export const TERMS_CONCEDE_NOISE = 0.15;
-/** When a counter would land on what he needs, he stays up to this far above it. */
-export const TERMS_COUNTER_MARGIN = 0.04;
+export const TERMS_MOOD_KEEN_GIVE = 0.6;
+export const TERMS_MOOD_OPEN_GIVE = 0.3;
+export const TERMS_WALK_KEEN = 0.88;
+export const TERMS_WALK_OPEN = 0.95;
+export const TERMS_WALK_HARD = 0.98;
+export const TERMS_CONCEDE_KEEN = 0.35;
+export const TERMS_CONCEDE_OPEN = 0.2;
+export const TERMS_CONCEDE_HARD = 0.1;
+export const TERMS_CONCEDE_NOISE = 0.1;
+/**
+ * Every offer he turns down raises what he needs by this fraction (per offer,
+ * by mood): being haggled down irritates a player who knows his number, and
+ * barely bothers one keen to come. It is what makes creeping up from a low
+ * offer cost money, so naming the right number first time (by reading him)
+ * beats a fixed probe-and-split script.
+ */
+export const TERMS_IRRITATION_KEEN = 0.01;
+export const TERMS_IRRITATION_OPEN = 0.03;
+export const TERMS_IRRITATION_HARD = 0.05;
+/**
+ * A counter always keeps a rolled share (MIN..MAX) of the gap between what he
+ * needs and his ask at that length, so taking his counter always costs more
+ * than naming the right number yourself. Without it a fixed script (offer,
+ * split the difference, sign) landed within ~3% of the floor every time.
+ */
+export const TERMS_COUNTER_MARGIN_MIN = 0.15;
+export const TERMS_COUNTER_MARGIN_MAX = 0.35;
 /**
  * Contract length against his preferred one (the age default), per season off
  * it, and it depends on where he is in his career:

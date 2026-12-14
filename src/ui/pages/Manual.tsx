@@ -2545,19 +2545,23 @@ export function Manual() {
           <p>
             <strong>Personal terms.</strong> Once the club says yes, the player names his wage and
             how long he wants to sign for, and you have to agree a contract with him before the
-            deal happens. He won't move for a pay cut, so he asks for a raise on what he earns now
-            (or on the going rate for his level, if that's higher), and how big a raise depends on
-            who he is. A star asks for more and gives less ground. A player who's only lukewarm
-            about your club wants a lot more to be talked round, while one who's keen to join
-            asks for little. Older players and anyone whose contract is running out tend to be
-            easier to deal with, and every player has his own temperament on top, so two
-            similar players can haggle quite differently. The panel tells you how he's coming
-            across: keen to make it work, open to a deal, or hard to convince. Read it, because it
-            tells you how much room there is. Offer him a weekly wage and a contract of 1 to 4
-            seasons. He signs if it's enough. If it isn't, he counters, coming down further the
-            closer your offer was, so his counter is a hint and never his bottom line. He only
-            hears three offers, and an offer that doesn't improve on your last ends things on the
-            spot, as does a lowball. A hard player walks at a smaller gap than a keen one. Length matters to him, and how
+            deal happens. He won't move for nothing, so he asks for a raise on what he earns now
+            (or on the going rate for his level, if that's higher), and he'll never sign for his old
+            wage. How big a raise, and how much of it he'll give up, depends on who he is. The best
+            players ask the most and are the toughest. A player who's only lukewarm about your club
+            hardly gives any ground, while one who's keen to join will give up most of his raise.
+            Older players and anyone whose contract is running out are easier to deal with, and
+            every player has his own temperament on top, so two similar players can haggle quite
+            differently. The panel tells you how he's dealing: flexible on wages, will meet you
+            partway, or holding out for his number. Read it, because it's worth real money. Offer
+            him a weekly wage and a contract of 1 to 4 seasons. He signs if it's enough. If it
+            isn't, he counters, coming down further the closer your offer was, but his counter
+            always keeps something back, so naming the right number yourself is cheaper than
+            taking his. Each offer he turns down nudges his price up a little, more so with a
+            player holding out, and he walks if you come in too far short: well short for a
+            flexible player, only a little short for one holding out. He hears three offers at
+            most, an offer that doesn't improve on your last ends things, and if your last
+            chance isn't enough he walks. Length matters to him, and how
             depends on his age: a young player backs himself, so tying him down for longer than he
             wants costs extra; a veteran of 30 or more wants security and will take a little less
             for a longer deal (never less than he earns now); everyone else wants a bit more for
