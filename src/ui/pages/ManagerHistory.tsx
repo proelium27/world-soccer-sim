@@ -325,7 +325,7 @@ export function ManagerHistory() {
               <StatCard
                 label="League record"
                 value={wdl(totals.league)}
-                sub={`${totals.league.played} games, ${winPct(totals.league)}`}
+                sub={totals.league.played > 0 ? `${totals.league.played} games, ${winPct(totals.league)}` : "No games yet"}
               />
             </div>
             <div className="col-6 col-md-3">
