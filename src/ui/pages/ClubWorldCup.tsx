@@ -212,7 +212,7 @@ export function ClubWorldCupPage() {
             const table = cwcGroupTable(cwc, gi);
             const results = cwc.matches.filter((m) => m.group === gi && m.played);
             return (
-              <div className="col-12 col-md-6 col-xl-3" key={gi}>
+              <div className="col-12 col-md-6" key={gi}>
                 <div className="small fw-semibold mb-1">{cwcGroupName(gi)}</div>
                 <table className="table table-sm cup-lp-table mb-1">
                   <thead>
