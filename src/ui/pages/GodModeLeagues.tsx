@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useLeague } from "../context/LeagueContext.js";
 import {
-  countriesOf, divisionsOf, normalizeLeagueSpec, resolveLeagueSpec,
+  competitionStrengthOffset, countriesOf, divisionsOf, normalizeLeagueSpec, resolveLeagueSpec,
   type Competition, type LeagueSpec,
 } from "../../core/competitions.js";
 import { competitionForeignRules, type ForeignRule } from "../../core/foreignRules.js";
@@ -60,8 +60,8 @@ export function LeagueRules() {
   return (
     <div>
       <p className="small text-secondary">
-        Change the world from next season on: any league&apos;s settings, its divisions and
-        club counts, new leagues and removed ones. The season under way finishes as it started,
+        Change the world from next season on: any league&apos;s settings, its strength, its
+        divisions and club counts, new leagues and removed ones. The season under way finishes as it started,
         then your changes take over after promotion and relegation.
       </p>
 
@@ -196,10 +196,13 @@ function CountryEditor({
   // null until the rules are touched, so an untouched league keeps each
   // division's own (France's second tier has a stricter cap than its first).
   const [rules, setRules] = useState<ForeignRule[] | null>(null);
+  // Money follows strength by default here too: the pairing is what keeps the
+  // ladder from inverting. It only acts when the strength dial moves.
+  const [linkMoney, setLinkMoney] = useState(true);
 
   const dirty = JSON.stringify(spec) !== JSON.stringify(start) || rules !== null;
   const fits = rebuildCountry(divisions, spec, rules, { nextId: Number.MAX_SAFE_INTEGER - 3 }) !== null;
-  const entry: WorldEntry = { id: `save-${country}`, spec, included: true, shipped: false, linkMoney: false };
+  const entry: WorldEntry = { id: `save-${country}`, spec, included: true, shipped: false, linkMoney };
   const effects = rolloverLines(liveDivisions, liveCounts, spec, isUserCountry);
 
   return (
@@ -213,7 +216,11 @@ function CountryEditor({
         <LeagueSettings
           entry={entry}
           midSave
-          onEntry={(next) => { if (next.spec) setSpec(normalizeLeagueSpec(next.spec)); }}
+          liveStrengthOffset={liveDivisions[0] && competitionStrengthOffset(liveDivisions[0])}
+          onEntry={(next) => {
+            if (next.linkMoney !== undefined) setLinkMoney(next.linkMoney);
+            if (next.spec) setSpec(normalizeLeagueSpec(next.spec));
+          }}
           onSpec={(next) => setSpec((s) => applySpecEdit({ ...entry, spec: s }, next))}
         >
           <ForeignRulesEditor

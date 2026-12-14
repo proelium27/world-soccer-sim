@@ -59,7 +59,7 @@ import {
 } from "./titlePlayoff.js";
 import { buildCompetitionSchedule } from "./schedule.js";
 import { assignConferences } from "./conferences.js";
-import { applyPendingCompetitions } from "./worldEdit.js";
+import { applyPendingCompetitions, shiftAcademyBases } from "./worldEdit.js";
 import { isStructuralChange, isValidRestructure, restructureWorld } from "./worldRestructure.js";
 import { seedReputations } from "./teams/reputationSeed.js";
 import { updateHype } from "./finance/hype.js";
@@ -819,6 +819,8 @@ export function simOffseasonReporting(
   if (league.pendingCompetitions) {
     const { pendingCompetitions, ...rest } = league;
     const retired = league.retiredCompetitions ?? [];
+    const liveBefore = league.competitions;
+    let created: ReadonlySet<number> = new Set();
     if (isStructuralChange(league.competitions, pendingCompetitions)
       && isValidRestructure(league.competitions, pendingCompetitions, retired)) {
       const r = restructureWorld({
@@ -835,6 +837,7 @@ export function simOffseasonReporting(
         compIdBeforeSwaps,
       });
       ({ teams, players, activeLoans } = r);
+      created = new Set(r.created);
       // New clubs get the reputation world creation would have given them: where
       // their squad ranks in their division. Clubs that have one keep it.
       teams = seedReputations(teams, r.competitions, players);
@@ -874,6 +877,11 @@ export function simOffseasonReporting(
     } else {
       league = { ...rest, competitions: applyPendingCompetitions(league.competitions, pendingCompetitions) };
     }
+    // A strength edit moves every club's youth-intake anchor by the change in
+    // its league's academy offset, before this summer's intake (step 5) reads
+    // it. Players are untouched: the league drifts to its new level as squads
+    // turn over. Clubs created just above were generated at the new level.
+    teams = shiftAcademyBases(teams, liveBefore, league.competitions, created);
     teams = assignConferences(teams, league.competitions);
   }
   // Competitions the season just played can speak for: every live one with a
