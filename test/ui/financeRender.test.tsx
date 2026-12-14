@@ -204,6 +204,27 @@ describe("Finance page", () => {
     expect(tile).not.toBeNull();
     expect(Number(tile![1].replace(/[$,]/g, ""))).toBe(over);
     expect(html).toContain("income won&#x27;t add to it");
+    expect(html).toContain("fin-meter-fill--neutral");
+  });
+
+  /**
+   * Over the line WITHOUT sale money (hype fell and took the ceiling with it,
+   * or God Mode) is not safe: the next credit trims it. So the page keeps the
+   * red meter and the plain percentage rather than the reassuring copy.
+   */
+  it("keeps the warning for a balance over the ceiling that didn't come from a sale", () => {
+    const base = makeLeague(0, 1);
+    const userTeam = base.teams.find((t) => t.tid === base.meta.userTid)!;
+    const cap = budgetCap(
+      financeScaleFor(
+        base.competitions, userTeam.compId, userTeam.tid, base.meta.userTid, base.difficulty,
+      ),
+      userTeam.hype,
+    );
+    const html = render(withUserBudget(base, Math.round(cap * 1.5)));
+    expect(html).not.toContain("income won&#x27;t add to it");
+    expect(html).toContain("fin-meter-fill--over");
+    expect(html).toMatch(/150% of a/);
   });
 
   /**

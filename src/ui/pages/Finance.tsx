@@ -207,6 +207,10 @@ export function Finance() {
   // so capUsed can read over 100% after a sale.
   const cap = budgetCap(scale, userTeam.hype);
   const capUsed = cap > 0 ? Math.max(0, userTeam.budget) / cap : 0;
+  // Over the line BECAUSE of sales is safe: income can't touch that money. Over
+  // it for any other reason (hype fell and took the ceiling with it, God Mode)
+  // is not: the next credit trims the excess, so that keeps the red warning.
+  const overFromSales = userTeam.budget > cap && userTeam.budget - cap <= (userTeam.saleSurplus ?? 0);
 
   // Mirror of the offseason's own two money events, in the order runOffseason
   // applies them: settleSeasonEnd (prize + hype − scouting), then — after a
@@ -369,24 +373,23 @@ export function Finance() {
             <div
               className={
                 "fin-meter-fill"
-                // Exactly full is the warning (the next cheque is refused);
-                // OVER full only happens after a sale and costs nothing.
-                + (capUsed > 1 ? "" : capUsed >= 1 ? " fin-meter-fill--over" : capUsed >= 0.85 ? " fin-meter-fill--warn" : "")
+                // Over the line from sales costs nothing, so it reads neutral,
+                // not green (good) or red (losing money).
+                + (overFromSales ? " fin-meter-fill--neutral"
+                  : capUsed >= 1 ? " fin-meter-fill--over"
+                  : capUsed >= 0.85 ? " fin-meter-fill--warn" : "")
               }
               style={{ width: `${Math.min(100, Math.max(0, capUsed * 100))}%` }}
             />
           </div>
           <div className="fin-stat-sub">
-            {capUsed > 1
+            {overFromSales
               ? <>Over your {currency.format(cap)} ceiling, so income won&apos;t add to it</>
               : <>{Math.round(capUsed * 100)}% of a {currency.format(cap)} ceiling</>}
             <HelpHint>
-              Your club can only bank so much income. The ceiling rises with your hype and with
-              how rich your league is, and prize money, hype revenue or your season allocation
-              that would take you above it is never paid at all. Money from selling players is
-              different: transfer fees, loan fees, sell-ons and add-ons always arrive in full,
-              even past the line, and the ceiling never takes that money back. So if you&apos;re
-              near it, spend the money rather than watch the next prize cheque disappear.
+              You can only bank so much income. The ceiling rises with your hype and your
+              league&apos;s wealth, and income above it is never paid. Money from selling players
+              always arrives in full, even past the line, and is never taken back.
             </HelpHint>
           </div>
         </div>

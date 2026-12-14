@@ -88,7 +88,13 @@ export function beginAutopilot(league: LeagueStore): LeagueStore {
     meta: { ...league.meta, userTid: AUTOPILOT_TID, autopilotTid: userTid },
     teams: league.teams.map((t): StoredTeam =>
       t.tid === userTid
-        ? { ...t, starters: null, transferListed: [], moreMinutes: [], penaltyTaker: null, setPieceTaker: null }
+        ? {
+            ...t, starters: null, transferListed: [], moreMinutes: [], penaltyTaker: null, setPieceTaker: null,
+            // The jump runs the club as an AI one, whose credits clamp at the
+            // ceiling, so its sale surplus (see capCredit) is forfeited here
+            // rather than left stale to protect non-sale money afterwards.
+            saleSurplus: undefined,
+          }
         : t,
     ),
     negotiations: [],

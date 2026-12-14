@@ -9,6 +9,8 @@ import { BASE_SEASON_BUDGET } from "../../../src/core/constants.js";
 import { executeTransfer } from "../../../src/core/transfers/negotiation.js";
 import { executeLoan } from "../../../src/core/loans.js";
 import type { TransferClause } from "../../../src/core/transfers/clauses.js";
+import { switchClub } from "../../../src/core/manager/switchClub.js";
+import { beginAutopilot } from "../../../src/core/autopilot.js";
 
 // Bug #2: a sale credited to a club near its savings ceiling had the excess
 // deleted by clampBudget. Fixed for the USER only; AI clubs must not move, and
@@ -174,5 +176,24 @@ describe("a sale near the ceiling", () => {
     const aiStart = capOf(base, aiA);
     const out2 = executeLoan(withBudget(base, aiA, aiStart), aiPid, aiA, aiB, 1, 5e6, base.season, "summer");
     expect(budgetOf(out2, aiA)).toBe(aiStart);
+  });
+});
+
+describe("the sale surplus does not outlive the manager", () => {
+  // A stale surplus would later protect money that never came from a sale, so
+  // it goes whenever the club stops being run by the user.
+  const base = makeLeague(0, 1);
+  const userTid = base.meta.userTid;
+  const other = base.teams.find((t) => t.tid !== userTid)!.tid;
+  const rich = withBudget(base, userTid, capOf(base, userTid) + 5e7, 5e7);
+
+  it("is cleared on the club the user leaves", () => {
+    const after = switchClub(rich, other, "left");
+    expect(teamOf(after, userTid).saleSurplus).toBeUndefined();
+  });
+
+  it("is cleared when a jump hands the club to the AI", () => {
+    const after = beginAutopilot(rich);
+    expect(teamOf(after, userTid).saleSurplus).toBeUndefined();
   });
 });
