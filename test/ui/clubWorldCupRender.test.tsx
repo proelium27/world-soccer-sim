@@ -17,7 +17,7 @@ import {
 const leagueRef: { current: LeagueStore | null } = { current: null };
 
 vi.mock("../../src/ui/context/LeagueContext.js", () => ({
-  useLeague: () => ({ league: leagueRef.current, playClubWorldCupAction: () => {} }),
+  useLeague: () => ({ league: leagueRef.current, playClubWorldCupAction: () => {}, simming: false }),
 }));
 
 const { ClubWorldCupPage } = await import("../../src/ui/pages/ClubWorldCup.js");

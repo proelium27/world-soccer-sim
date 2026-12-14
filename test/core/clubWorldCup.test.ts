@@ -259,7 +259,9 @@ describe("Club World Cup neutrality", () => {
    */
   it("does not move a single league result", () => {
     const start: LeagueStore = { ...makeLeague(0, 1), season: 3 };
-    const ended = playSeason(start, mulberry32(11));
+    // The game draws it on the main thread as the season ends (useSimWorker);
+    // simThrough itself never does, so the test does what the game does.
+    const ended = ensureClubWorldCupDrawn(playSeason(start, mulberry32(11)));
     expect(ended.clubWorldCup?.season).toBe(3);
     expect(ended.clubWorldCup?.stagesPlayed).toBe(0);
 

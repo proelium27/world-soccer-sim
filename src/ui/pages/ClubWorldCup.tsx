@@ -10,7 +10,7 @@ import type { CupTie } from "../../core/cup/types.js";
 import type { ClubWorldCup, ClubWorldCupEntrant } from "../../core/clubWorldCup/types.js";
 import {
   cwcGroupTable, cwcRoundTies, cwcRoundName, cwcGroupName, cwcStageName, cwcStatLines,
-  clubWorldCupPending, clubWorldCupDue, CWC_KO_ROUNDS, CWC_GROUP_MATCHDAYS,
+  clubWorldCupPending, CWC_KO_ROUNDS, CWC_GROUP_MATCHDAYS,
 } from "../../core/clubWorldCup/clubWorldCup.js";
 import {
   CLUB_WORLD_CUP_NAME, CLUB_WORLD_CUP_REGION_PLACES, CLUB_WORLD_CUP_COUNTRY_CAP,
@@ -39,7 +39,7 @@ function nextEditionSeason(season: number): number {
 }
 
 export function ClubWorldCupPage() {
-  const { league, playClubWorldCupAction } = useLeague();
+  const { league, playClubWorldCupAction, simming } = useLeague();
   const [seasonSel, setSeasonSel] = useState<number | null>(null);
 
   const editions = useMemo<ClubWorldCup[]>(() => {
@@ -177,10 +177,10 @@ export function ClubWorldCupPage() {
         </select>
         {pending && (
           <>
-            <button className="btn btn-primary btn-sm" onClick={() => void playClubWorldCupAction("stage")}>
+            <button className="btn btn-primary btn-sm" disabled={simming} onClick={() => void playClubWorldCupAction("stage")}>
               Play {cwcStageName(cwc.stagesPlayed)}
             </button>
-            <button className="btn btn-outline-secondary btn-sm" onClick={() => void playClubWorldCupAction("through")}>
+            <button className="btn btn-outline-secondary btn-sm" disabled={simming} onClick={() => void playClubWorldCupAction("through")}>
               Play the rest
             </button>
           </>
@@ -341,7 +341,7 @@ export function ClubWorldCupPage() {
         </div>
       </div>
 
-      {!clubWorldCupDue(league) && off && (
+      {off && (
         <p className="text-muted small">The Club World Cup is switched off, so no more will be drawn.</p>
       )}
     </div>

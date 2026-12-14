@@ -114,7 +114,7 @@ export function SpectatorDashboard({ league }: { league: LeagueStore }) {
                 onThrough={() => playoffStageAction("through")}
               />
             ) : clubWorldCupStageOffered(league) ? (
-              <ClubWorldCupStageCard simming={simming} onSkip={advanceOffseason} spectator />
+              <ClubWorldCupStageCard simming={simming} spectator />
             ) : isIntlStagePending(league.international) ? (
               <>
                 <p className="card-text">

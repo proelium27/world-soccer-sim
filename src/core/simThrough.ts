@@ -17,7 +17,6 @@ import { emptySeasonStats } from "./players/types.js";
 import { moveSeasonRowTo, addMatchToSeasonRow, copySeasonRow } from "./players/seasonStints.js";
 import { applyInjuries } from "./injuries.js";
 import { superCupsPending, playSuperCups } from "./superCup/superCup.js";
-import { ensureClubWorldCupDrawn } from "./clubWorldCup/clubWorldCup.js";
 import { applySuspensions, isSuspended } from "./suspensions.js";
 import { runAITransferMarket } from "./ai/transferMarket.js";
 import { protectedStarPids, lastCompletedSeason } from "./transfers/protectedStars.js";
@@ -758,8 +757,10 @@ export function simThrough(
     titlePlayoffs,
     superCups,
   };
-  // Entering a Club World Cup summer: draw it now, on the end-of-season squads,
-  // so the groups are there to look at before the first stage is played. Pure,
-  // on its own draw stream, and only adds the competition's own field.
-  return enteringOffseason ? ensureClubWorldCupDrawn(out) : out;
+  // The Club World Cup is NOT drawn here, although this is the moment its
+  // summer begins: in the game this runs in the worker, which never sees the
+  // archived cups its qualification reads (useSimWorker detaches them). The
+  // main thread draws it on the full league instead (useSimWorker), and
+  // headless callers get it from simOffseason, which has the archives.
+  return out;
 }

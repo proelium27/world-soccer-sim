@@ -10,14 +10,16 @@ export function clubWorldCupStageOffered(league: LeagueStore): boolean {
 }
 
 /**
- * The offseason's Club World Cup block: play the next stage, play the rest, or
- * skip on to the offseason. Skipping still plays the games (the advance runs
- * every stage left on the same seeded streams), so the buttons only decide
- * whether you watch it happen.
+ * The offseason's Club World Cup block: play the next stage, or the rest of it
+ * in one click. There is deliberately no "skip to the offseason" here: this
+ * summer is also a World Cup qualifying leg, and skipping straight to the
+ * advance would skip the internationals' card too (and a national-team
+ * manager's squad pick). "Play the rest" is the one-click way past it, and
+ * the internationals' card, with its own skip, comes next.
  */
 export function ClubWorldCupStageCard({
-  simming, onSkip, spectator = false,
-}: { simming: boolean; onSkip: () => void; spectator?: boolean }) {
+  simming, spectator = false,
+}: { simming: boolean; spectator?: boolean }) {
   const { league, playClubWorldCupAction } = useLeague();
   if (!league || !clubWorldCupStageOffered(league)) return null;
   const cwc = league.clubWorldCup!;
@@ -40,13 +42,10 @@ export function ClubWorldCupStageCard({
         <button className="btn btn-outline-primary" disabled={simming} onClick={() => void playClubWorldCupAction("through")}>
           Play the rest of it
         </button>
-        <button className="btn btn-outline-secondary" disabled={simming} onClick={onSkip}>
-          Skip to the offseason
-        </button>
       </div>
       <p className="card-text text-muted small mt-2 mb-0">
-        Skipping still plays the games out, you just don&apos;t watch them. Nothing that happens there
-        follows anyone home: no prize money, and injuries and cards stay at the tournament.
+        Nothing that happens there follows anyone home: no prize money, and injuries and cards stay
+        at the tournament.
       </p>
     </>
   );

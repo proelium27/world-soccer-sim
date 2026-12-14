@@ -586,7 +586,7 @@ function DashboardBody({ league, userTeam }: { league: LeagueStore; userTeam: St
                   onThrough={() => playoffStageAction("through")}
                 />
               ) : clubWorldCupStageOffered(league) ? (
-                <ClubWorldCupStageCard simming={simming} onSkip={() => navigate("/set-scouting")} />
+                <ClubWorldCupStageCard simming={simming} />
               ) : isIntlStagePending(league.international) ? (
                 <>
                   <p className="card-text">
