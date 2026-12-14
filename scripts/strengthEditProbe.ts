@@ -8,6 +8,7 @@
  * runs can be diffed: fraction closed = (edited - control) / (target - control).
  *
  * Run: SEED=1 SEASONS=20 EDIT=1 npx tsx scripts/strengthEditProbe.ts
+ *      SEED=1 SEASONS=20 EDIT=1 EDITS=France:13 npx tsx scripts/strengthEditProbe.ts
  */
 import { mulberry32 } from "../src/engine/rng.js";
 import { createLeagueState, type LeagueStore } from "../src/core/leagueState.js";
@@ -20,7 +21,10 @@ const SEED = Number(process.env.SEED ?? 1);
 const SEASONS = Number(process.env.SEASONS ?? 20);
 const EDIT = process.env.EDIT === "1";
 const USER_TID = 0;
-const EDITS: Record<string, number> = { Serbia: 0, France: 13 };
+// EDITS=France:13 to override, comma-separated.
+const EDITS: Record<string, number> = process.env.EDITS
+  ? Object.fromEntries(process.env.EDITS.split(",").map((e) => { const [c, v] = e.split(":"); return [c, Number(v)]; }))
+  : { Serbia: 0, France: 13 };
 const WATCH = ["England", "Spain", "Italy", "Germany", "France", "Greece", "Serbia"];
 
 function d1Mean(league: LeagueStore, country: string): number {

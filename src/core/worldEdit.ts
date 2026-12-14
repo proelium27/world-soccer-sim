@@ -31,6 +31,7 @@ import {
   resolveLeagueSpec, type Competition, type LeagueSpec,
 } from "./competitions.js";
 import type { StoredTeam } from "./teams/clubs.js";
+import { leagueCeiling, teamReputation } from "./teams/reputation.js";
 import { competitionForeignRules, type ForeignRule } from "./foreignRules.js";
 
 /**
@@ -467,3 +468,43 @@ export function shiftAcademyBases(
     return d === undefined || skip.has(t.tid) ? t : { ...t, academyBase: t.academyBase - d };
   });
 }
+
+/**
+ * A one-off reputation cut for the clubs of a league God Mode has made WEAKER:
+ * each club's reputation scaled by its division's new ceiling over its old one
+ * (`leagueCeiling`, the finish score for topping it), so every club keeps its
+ * place relative to the others and lands where a club of its standing would
+ * sit in a league of the new strength.
+ *
+ * Why: without it a lowered league only got about half the way down in
+ * twenty seasons. Reputation rises at 0.1 of the gap a season and falls at
+ * 0.045, so a former power kept the stature that keeps its players and draws
+ * new ones for a generation. A strengthened league gets no boost; it already
+ * arrives on its own, and the rise rate catches reputation up anyway.
+ *
+ * Same gating as `shiftAcademyBases`: only competitions in both tables whose
+ * strength went down, `skip` for clubs generated this rollover (seeded at the
+ * new level already), and an unedited world passes through by reference.
+ * Pure and rng-free.
+ */
+export function cutReputations(
+  teams: StoredTeam[],
+  before: readonly Competition[],
+  after: readonly Competition[],
+  skip: ReadonlySet<number> = new Set(),
+): StoredTeam[] {
+  const ratio = new Map<number, number>();
+  const beforeById = new Map(before.map((c) => [c.id, c]));
+  for (const c of after) {
+    const was = beforeById.get(c.id);
+    if (!was || competitionStrengthOffset(c) <= competitionStrengthOffset(was)) continue;
+    const old = leagueCeiling(was);
+    if (old > 0) ratio.set(c.id, leagueCeiling(c) / old);
+  }
+  if (ratio.size === 0) return teams;
+  return teams.map((t) => {
+    const r = ratio.get(t.compId);
+    return r === undefined || skip.has(t.tid) ? t : { ...t, reputation: teamReputation(t) * r };
+  });
+}
+

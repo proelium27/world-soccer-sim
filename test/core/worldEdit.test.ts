@@ -5,10 +5,11 @@ import {
 } from "../../src/core/competitions.js";
 import {
   applyPendingCompetitions, discardCountryEdit, editedCountries, leagueSpecFromDivisions,
-  queueCountryEdit, rebuildCountry, shiftAcademyBases,
+  cutReputations, queueCountryEdit, rebuildCountry, shiftAcademyBases,
 } from "../../src/core/worldEdit.js";
 import { competitionAcademyOffset, competitionStrengthOffset } from "../../src/core/competitions.js";
 import type { StoredTeam } from "../../src/core/teams/clubs.js";
+import { leagueCeiling } from "../../src/core/teams/reputation.js";
 import { competitionForeignRules, competitionForeignRules as rulesOf } from "../../src/core/foreignRules.js";
 import { createLeagueState } from "../../src/core/leagueState.js";
 import { simThrough } from "../../src/core/simThrough.js";
@@ -201,6 +202,28 @@ describe("shiftAcademyBases", () => {
   });
 });
 
+describe("cutReputations", () => {
+  const team = (tid: number, compId: number, reputation: number) => ({ tid, compId, reputation, hype: 0 }) as StoredTeam;
+  const [d1, d2] = buildCompetitions([{ country: "Atlantis", d1Teams: 12, d2Teams: 12, strengthOffset: 4 }]);
+  const teams = [team(0, d1.id, 60), team(1, d2.id, 30), team(2, d1.id, 50)];
+
+  it("scales a weakened league's clubs by the new ceiling over the old", () => {
+    const after = [{ ...d1, strengthOffset: 12 }, { ...d2, strengthOffset: 12 }];
+    const ratio = leagueCeiling(after[0]) / leagueCeiling(d1);
+    expect(ratio).toBeCloseTo(leagueCeiling(after[1]) / leagueCeiling(d2), 12);
+    const out = cutReputations(teams, [d1, d2], after, new Set([2]));
+    expect(out[0].reputation).toBeCloseTo(60 * ratio, 9);
+    expect(out[1].reputation).toBeCloseTo(30 * ratio, 9);
+    expect(out[2]).toBe(teams[2]);
+  });
+
+  it("leaves a strengthened or unedited league alone", () => {
+    const stronger = [{ ...d1, strengthOffset: 0 }, { ...d2, strengthOffset: 0 }];
+    expect(cutReputations(teams, [d1, d2], stronger)).toBe(teams);
+    expect(cutReputations(teams, [d1, d2], [d1, d2])).toBe(teams);
+  });
+});
+
 describe("a queued strength edit at the rollover", () => {
   it("moves the academies and the summer's intake, not the players already there", () => {
     const comps = buildCompetitions([
@@ -224,6 +247,14 @@ describe("a queued strength edit at the rollover", () => {
     for (const t of after.teams) {
       const shift = isAtlantis.has(t.compId) ? -8 : 0;
       expect(t.academyBase).toBeCloseTo(base.get(t.tid)! + shift, 9);
+    }
+    // Weakened, so the league's reputations are cut by the ceiling ratio; the
+    // other country's are untouched.
+    const ratio = leagueCeiling(after.competitions[0]) / leagueCeiling(control.competitions[0]);
+    expect(ratio).toBeLessThan(1);
+    const rep = new Map(control.teams.map((t) => [t.tid, t.reputation!]));
+    for (const t of after.teams) {
+      expect(t.reputation).toBeCloseTo(rep.get(t.tid)! * (isAtlantis.has(t.compId) ? ratio : 1), 9);
     }
     // Everyone who was here before the summer carries the same ratings either way.
     const existing = new Set(start.players.map((p) => p.pid));

@@ -59,7 +59,7 @@ import {
 } from "./titlePlayoff.js";
 import { buildCompetitionSchedule } from "./schedule.js";
 import { assignConferences } from "./conferences.js";
-import { applyPendingCompetitions, shiftAcademyBases } from "./worldEdit.js";
+import { applyPendingCompetitions, cutReputations, shiftAcademyBases } from "./worldEdit.js";
 import { isStructuralChange, isValidRestructure, restructureWorld } from "./worldRestructure.js";
 import { seedReputations } from "./teams/reputationSeed.js";
 import { updateHype } from "./finance/hype.js";
@@ -882,6 +882,9 @@ export function simOffseasonReporting(
     // it. Players are untouched: the league drifts to its new level as squads
     // turn over. Clubs created just above were generated at the new level.
     teams = shiftAcademyBases(teams, liveBefore, league.competitions, created);
+    // And a league made weaker loses the reputation that would otherwise keep
+    // it near its old level for a generation (see cutReputations).
+    teams = cutReputations(teams, liveBefore, league.competitions, created);
     teams = assignConferences(teams, league.competitions);
   }
   // Competitions the season just played can speak for: every live one with a
