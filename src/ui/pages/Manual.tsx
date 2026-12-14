@@ -546,7 +546,9 @@ export function Manual() {
             you've run, every season you saw through with its finish, record and cup runs, a trophy
             cabinet, and the clubs and countries that offered you a job each summer. Seasons played
             by a multi-season jump show up greyed out and don't count towards your totals, since the
-            AI was picking the team. What the board expected each season and who came calling are
+            AI was picking the team. During the offseason the season you just finished is already
+            there, marked "Just finished", and it's filed for good when the next season starts.
+            What the board expected each season and who came calling are
             only kept from the first season you finish after this page arrived, so older seasons
             say "Not recorded" rather than guess.
           </p>
