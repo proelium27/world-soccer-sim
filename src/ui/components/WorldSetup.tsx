@@ -34,7 +34,7 @@ function defaultAbbrev(country: string): string {
   return country.replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 3);
 }
 import { MIN_DIVISION_TEAMS } from "../../core/calendar.js";
-import { STRENGTH_FALL_HALF_SEASONS, STRENGTH_RISE_SEASONS } from "../../core/worldEdit.js";
+import { STRENGTH_RISE_SEASONS } from "../../core/worldEdit.js";
 import {
   parseRosterFile, retargetRosterFile, type NamedRosterFile,
 } from "../../core/teams/rosterFile.js";
@@ -940,6 +940,7 @@ export function LeagueSettings({
   onSpec,
   midSave = false,
   liveStrengthOffset,
+  coefficientCup = false,
   noRosterFiles = false,
   children,
 }: {
@@ -957,6 +958,12 @@ export function LeagueSettings({
   midSave?: boolean;
   /** Mid-save: the strength offset the league plays at now, to say when the dial has moved. */
   liveStrengthOffset?: number;
+  /**
+   * Mid-save: this save shares Continental Cup places out by coefficient
+   * (`offseasonCoefficientSlots` answers), so the preview must not quote a
+   * strength-class count the coefficient overrides.
+   */
+  coefficientCup?: boolean;
   /** Leave out the roster-file picker (a league added to a save in play). */
   noRosterFiles?: boolean;
   /** Extra controls rendered at the foot of the settings panel. */
@@ -1003,6 +1010,7 @@ export function LeagueSettings({
         drift={!midSave || liveStrengthOffset === undefined || liveStrengthOffset === resolved.strengthOffset
           ? null
           : resolved.strengthOffset < liveStrengthOffset ? "up" : "down"}
+        coefficientCup={coefficientCup}
       />
 
       <details className="gm-panel mb-3" open={tuningOpen || undefined}>
@@ -1022,9 +1030,9 @@ export function LeagueSettings({
         <div className="form-text mb-2">
           Strength changes take effect gradually. The players already here keep their ratings.
           From next summer every club&apos;s academy brings through youngsters at the new level, and
-          the league follows as squads turn over. Made stronger, it gets there in about{" "}
-          {STRENGTH_RISE_SEASONS} seasons. Made weaker, it&apos;s about halfway after{" "}
-          {STRENGTH_FALL_HALF_SEASONS} and gets slower from there.
+          the league follows as squads turn over. Made stronger, it gets most of the way in about{" "}
+          {STRENGTH_RISE_SEASONS} seasons. Made weaker, it moves about half the way in its first few
+          seasons and much more slowly after that.
         </div>
       )}
       <Slider
@@ -1283,12 +1291,14 @@ function LeaguePresetPicker({
  * 14" says nothing, "about as strong as Turkey" is the question people are
  * actually asking.
  */
-function LeaguePreview({ entry, resolved, title = "What this builds", drift = null }: {
+function LeaguePreview({ entry, resolved, title = "What this builds", drift = null, coefficientCup = false }: {
   entry: WorldEntry;
   resolved: ResolvedLeagueSpec;
   title?: string;
   /** Mid-save with the strength moved (up = stronger): describe where the league is heading, not where it is. */
   drift?: "up" | "down" | null;
+  /** Cup places are earned on the coefficient in this save. */
+  coefficientCup?: boolean;
 }) {
   const sizes = [resolved.d1Teams, resolved.d2Teams, resolved.d3Teams].slice(0, resolved.divisions);
   const clubs = sizes.reduce((n, s) => n + s, 0);
@@ -1316,14 +1326,16 @@ function LeaguePreview({ entry, resolved, title = "What this builds", drift = nu
 
   const places = resolved.region === "americas"
     ? `${AMERICAS_CUP_LEAGUE_SLOTS} clubs go into the Americas Cup.`
-    : `${resolved.cupSlots} into the Continental Cup, ${resolved.shieldSlots} into the Shield.`;
+    : coefficientCup
+      ? `Its Continental Cup places go by its coefficient, and ${resolved.shieldSlots} go into the Shield.`
+      : `${resolved.cupSlots} into the Continental Cup, ${resolved.shieldSlots} into the Shield.`;
 
   return (
     <div className="gm-panel mb-3">
       <div className="gm-panel-title">{title}</div>
       <p className="small mb-1">
-        {drift === "up" && `Heading here over about ${STRENGTH_RISE_SEASONS} seasons: `}
-        {drift === "down" && `Heading down here, about halfway after ${STRENGTH_FALL_HALF_SEASONS} seasons: `}
+        {drift === "up" && `Heading here, most of the way in about ${STRENGTH_RISE_SEASONS} seasons: `}
+        {drift === "down" && "Heading down here, about half the way in a few seasons and slowly after that: "}
         {describeStrength(resolved.strengthOffset, entry.spec.country)}
       </p>
       <p className="small mb-1">{shape}{split}</p>

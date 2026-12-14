@@ -40,11 +40,12 @@ import { competitionForeignRules, type ForeignRule } from "./foreignRules.js";
  * `scripts/strengthEditProbe.ts` and the God Mode entry in
  * docs/ledger/management.md.
  *
- * Raised: about this many seasons to get (nearly) all the way there.
+ * Raised: about this many seasons to get most of the way there (a share of
+ * the gap, so it reads the same for a small move and a big one). Lowered has
+ * no number: about half the gap goes in the first few seasons and the rest
+ * barely moves, so the copy says that in words.
  */
 export const STRENGTH_RISE_SEASONS = 8;
-/** Lowered: about this many seasons to get halfway; it is still short after 20. */
-export const STRENGTH_FALL_HALF_SEASONS = 5;
 
 /**
  * Spec keys a mid-save edit may never move. Strength is not among them: it is

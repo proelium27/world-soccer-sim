@@ -607,7 +607,7 @@ describe("the mid-save panel (God Mode's Leagues tab)", () => {
   });
 
   it("describes a moved strength as where the league is heading", () => {
-    expect(midSave(12, 5)).toContain("Heading down here, about halfway after");
-    expect(midSave(2, 5)).toContain("Heading here over about");
+    expect(midSave(12, 5)).toContain("Heading down here, about half the way");
+    expect(midSave(2, 5)).toContain("Heading here, most of the way in about");
   });
 });
