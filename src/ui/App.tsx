@@ -44,6 +44,7 @@ import { Loans } from "./pages/Loans.js";
 import { Finance } from "./pages/Finance.js";
 import { GodMode } from "./pages/GodMode.js";
 import { Manager } from "./pages/Manager.js";
+import { ManagerHistory } from "./pages/ManagerHistory.js";
 import { NewsFeed } from "./pages/NewsFeed.js";
 import { Awards } from "./pages/Awards.js";
 import { ClubHistory } from "./pages/ClubHistory.js";
@@ -208,6 +209,7 @@ export function App() {
             <Route path="/loans" element={<ClubOnly><Loans /></ClubOnly>} />
             <Route path="/finance" element={<ClubOnly><Finance /></ClubOnly>} />
             <Route path="/manager" element={<ClubOnly><Manager /></ClubOnly>} />
+            <Route path="/manager/history" element={<ClubOnly><ManagerHistory /></ClubOnly>} />
             <Route path="/god-mode" element={<GodMode />} />
             <Route path="/player/:pid" element={<PlayerProfile />} />
           </Route>

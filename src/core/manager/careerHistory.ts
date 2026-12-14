@@ -1,0 +1,500 @@
+/**
+ * The user's own managerial career, season by season, for the Manager History
+ * page.
+ *
+ * Almost all of it is derived rather than stored. The stints say which club or
+ * country you were in charge of and when; the club's side of each season comes
+ * from `computeClubHistory` (final tables, cup runs, super cups), and each
+ * national campaign from the international archives. Only two things could not
+ * be derived, because nothing kept them: what the board expected each season and
+ * who offered you a job. Those are logged going forward (`ManagerSeasonLog`,
+ * `NationalCampaignLog`, `NationalOfferLog`), and a season with no entry is
+ * reported as not recorded rather than guessed.
+ *
+ * Pure and read-only. Not re-exported from `core/manager/index.ts` because it
+ * pulls in club history, which the sim never needs.
+ */
+import type { LeagueStore } from "../leagueState.js";
+import { INTL_TOURNAMENT_NAME } from "../constants.js";
+import { computeClubHistory, type ClubSeasonRecord } from "../clubHistory.js";
+import { everyCompetition } from "../worldEdit.js";
+import { superCupChampion } from "../superCup/types.js";
+import { finishOf } from "../international/nationHistory.js";
+import type {
+  IntlGroupTable, IntlKnockoutResult, IntlQualifyingSummary, IntlTournamentSummary,
+} from "../international/types.js";
+import type { ManagerSeasonLog, ManagerStint } from "./types.js";
+import type { NationalCampaignLog, NationalStint } from "../nationalManager/types.js";
+
+export interface Record6 {
+  played: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  gf: number;
+  ga: number;
+}
+
+const ZERO: Record6 = { played: 0, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0 };
+
+function addRecord(a: Record6, b: Record6): Record6 {
+  return {
+    played: a.played + b.played,
+    won: a.won + b.won,
+    drawn: a.drawn + b.drawn,
+    lost: a.lost + b.lost,
+    gf: a.gf + b.gf,
+    ga: a.ga + b.ga,
+  };
+}
+
+export type TrophyKind =
+  | "league"
+  | "division"
+  | "domestic-cup"
+  | "continental-cup"
+  | "shield"
+  | "americas-cup"
+  | "super-cup"
+  | "world-cup"
+  | "confederation-cup";
+
+export interface CareerTrophy {
+  season: number;
+  kind: TrophyKind;
+  /** What it was, e.g. "Premier League" or "English Cup". */
+  name: string;
+  /** The club that won it, for a club trophy. */
+  tid?: number;
+  /** The country that won it, for an international one. */
+  nation?: string;
+}
+
+/** One completed season in charge of a club. */
+export interface CareerClubSeason {
+  season: number;
+  /** The club's season, from its history. */
+  record: ClubSeasonRecord;
+  competitionName: string;
+  /**
+   * A multi-season jump played this one: the AI picked the team, the board
+   * didn't judge it, and it is kept out of your totals.
+   */
+  jumped: boolean;
+  /** You took this job partway through this season (God Mode's Switch Club). */
+  tookOverMidSeason: boolean;
+  /** The board's verdict, or null where it wasn't recorded. */
+  board: ManagerSeasonLog | null;
+  trophies: CareerTrophy[];
+}
+
+export interface CareerClubStint {
+  stint: ManagerStint;
+  /** Completed seasons in charge, newest first. */
+  seasons: CareerClubSeason[];
+  /** League record across those seasons, jumped ones excluded. */
+  totals: Record6;
+  trophies: CareerTrophy[];
+  promotions: number;
+  relegations: number;
+  /** This is your current job and the season in progress isn't in the list yet. */
+  seasonInProgress: boolean;
+}
+
+export interface CareerCampaign {
+  season: number;
+  kind: "qualifying" | "tournament" | "confederation";
+  competition: string;
+  /** "Champions", "Quarter-finals", "Qualified", "Missed out", ... */
+  result: string;
+  /** Every match this nation played in it (group plus knockout), pens as draws. */
+  record: Record6;
+  jumped: boolean;
+  federation: NationalCampaignLog | null;
+}
+
+export interface CareerNationalStint {
+  stint: NationalStint;
+  /** Newest first. */
+  campaigns: CareerCampaign[];
+  totals: Record6;
+  trophies: CareerTrophy[];
+}
+
+/** One offseason's approaches, club and country, where any were recorded. */
+export interface CareerOfferSeason {
+  season: number;
+  clubOffers: number[];
+  nationOffers: string[];
+  /** The board sacked you that summer. */
+  sacked: boolean;
+  /** The club offer you accepted, if any. */
+  tookClub: number | null;
+  /** The national offer you accepted, if any. */
+  tookNation: string | null;
+}
+
+export interface ManagerCareer {
+  /** Newest first. */
+  clubStints: CareerClubStint[];
+  /** Newest first. */
+  nationalStints: CareerNationalStint[];
+  /** Every trophy, newest first. */
+  trophies: CareerTrophy[];
+  offers: CareerOfferSeason[];
+  /** The first season the board's verdicts were recorded, or null if none yet. */
+  firstLoggedSeason: number | null;
+  totals: {
+    clubSeasons: number;
+    clubs: number;
+    nations: number;
+    league: Record6;
+    leagueTitles: number;
+    trophies: number;
+    promotions: number;
+    relegations: number;
+    sackings: number;
+    campaigns: number;
+    international: Record6;
+    internationalTrophies: number;
+  };
+}
+
+/** The stint that owns a season: the latest one whose range contains it. */
+function stintIndexFor<S extends { startSeason: number; endSeason: number | null }>(
+  stints: S[],
+  season: number,
+): number {
+  for (let i = stints.length - 1; i >= 0; i--) {
+    const s = stints[i];
+    if (season >= s.startSeason && season <= (s.endSeason ?? Infinity)) return i;
+  }
+  return -1;
+}
+
+function clubTrophies(
+  league: LeagueStore,
+  r: ClubSeasonRecord,
+  tid: number,
+  competitionName: string,
+): CareerTrophy[] {
+  const out: CareerTrophy[] = [];
+  const season = r.season;
+  if (r.champion) {
+    out.push({ season, kind: r.tier === 1 ? "league" : "division", name: competitionName, tid });
+  }
+  const named = (list: { season: number; name: string }[] | undefined, fallback: string) =>
+    list?.find((c) => c.season === season)?.name ?? fallback;
+  if (r.domesticCupRun?.isChampion) {
+    const cup = league.domesticCupHistory?.find((c) => c.season === season && c.teams.includes(tid));
+    out.push({ season, kind: "domestic-cup", name: cup?.name ?? "Domestic cup", tid });
+  }
+  if (r.cupRun?.isChampion) {
+    out.push({ season, kind: "continental-cup", name: named(league.cupHistory, "Continental Cup"), tid });
+  }
+  if (r.shieldRun?.isChampion) {
+    out.push({ season, kind: "shield", name: named(league.shieldHistory, "Continental Shield"), tid });
+  }
+  if (r.americasRun?.isChampion) {
+    out.push({ season, kind: "americas-cup", name: named(league.americasCupHistory, "Americas Cup"), tid });
+  }
+  return out;
+}
+
+/** Super cups won by `tid`, by the season they opened. */
+function superCupsWon(league: LeagueStore, tid: number): CareerTrophy[] {
+  return [
+    ...(league.superCups ?? []),
+    ...league.seasonHistory.flatMap((h) => h.superCups ?? []),
+  ]
+    .filter((sc) => superCupChampion(sc) === tid)
+    .map((sc) => ({ season: sc.season, kind: "super-cup" as const, name: sc.name, tid }));
+}
+
+function clubCareer(league: LeagueStore): CareerClubStint[] {
+  const { stints } = league.manager;
+  const log = league.manager.seasonLog ?? [];
+  const jumped = new Set(league.aiManagedSeasons ?? []);
+  const competitions = everyCompetition(league);
+  const compName = (id: number) => competitions.find((c) => c.id === id)?.name ?? "Unknown league";
+  const historyCache = new Map<number, ReturnType<typeof computeClubHistory>>();
+  const historyOf = (tid: number) => {
+    let h = historyCache.get(tid);
+    if (!h) {
+      h = computeClubHistory(league, tid);
+      historyCache.set(tid, h);
+    }
+    return h;
+  };
+  const superCache = new Map<number, CareerTrophy[]>();
+  const supersOf = (tid: number) => {
+    let s = superCache.get(tid);
+    if (!s) {
+      s = superCupsWon(league, tid);
+      superCache.set(tid, s);
+    }
+    return s;
+  };
+  const lastCompleted = league.seasonHistory.reduce((m, h) => Math.max(m, h.season), 0);
+
+  const out = stints.map((stint, index): CareerClubStint => {
+    const prev = index > 0 ? stints[index - 1] : undefined;
+    const midSeasonStart = prev !== undefined && prev.endSeason === stint.startSeason;
+    const seasons: CareerClubSeason[] = [];
+    for (const record of historyOf(stint.tid).seasons) {
+      if (stintIndexFor(stints, record.season) !== index) continue;
+      const competitionName = compName(record.compId);
+      const supers = supersOf(stint.tid).filter((t) => t.season === record.season);
+      seasons.push({
+        season: record.season,
+        record,
+        competitionName,
+        jumped: jumped.has(record.season),
+        tookOverMidSeason: midSeasonStart && record.season === stint.startSeason,
+        board: log.find((e) => e.season === record.season && e.tid === stint.tid) ?? null,
+        trophies: [...clubTrophies(league, record, stint.tid, competitionName), ...supers],
+      });
+    }
+    // A super cup opens a season, so the current job can hold one before the
+    // season it opened is in the history.
+    const liveSupers = stint.endSeason === null
+      ? supersOf(stint.tid).filter((t) => t.season > lastCompleted && t.season >= stint.startSeason)
+      : [];
+    const counted = seasons.filter((s) => !s.jumped);
+    return {
+      stint,
+      seasons,
+      totals: counted.reduce((acc, s) => addRecord(acc, s.record.row), ZERO),
+      trophies: [...counted.flatMap((s) => s.trophies), ...liveSupers]
+        .sort((a, b) => b.season - a.season),
+      promotions: counted.filter((s) => s.record.promoted).length,
+      relegations: counted.filter((s) => s.record.relegated).length,
+      seasonInProgress: stint.endSeason === null && league.season > lastCompleted,
+    };
+  });
+  return out.reverse();
+}
+
+function groupRecord(groups: IntlGroupTable[], nation: string): Record6 {
+  let r = ZERO;
+  for (const g of groups) {
+    const row = g.rows.find((x) => x.nation === nation);
+    if (row) {
+      r = addRecord(r, {
+        played: row.played, won: row.won, drawn: row.drawn, lost: row.lost, gf: row.gf, ga: row.ga,
+      });
+    }
+  }
+  return r;
+}
+
+function knockoutRecord(results: IntlKnockoutResult[], nation: string): Record6 {
+  let r = ZERO;
+  for (const k of results) {
+    if (k.home !== nation && k.away !== nation) continue;
+    const mine = k.home === nation ? k.homeGoals : k.awayGoals;
+    const theirs = k.home === nation ? k.awayGoals : k.homeGoals;
+    r = addRecord(r, {
+      played: 1,
+      won: mine > theirs ? 1 : 0,
+      drawn: mine === theirs ? 1 : 0,
+      lost: mine < theirs ? 1 : 0,
+      gf: mine,
+      ga: theirs,
+    });
+  }
+  return r;
+}
+
+interface Candidate {
+  season: number;
+  kind: CareerCampaign["kind"];
+  competition: string;
+  result: string;
+  record: Record6;
+}
+
+function nationCampaigns(league: LeagueStore, nation: string): Candidate[] {
+  const intl = league.international;
+  const out: Candidate[] = [];
+  const tournament = (t: IntlTournamentSummary, kind: Candidate["kind"]) => {
+    const finish = finishOf(t, nation);
+    if (finish === null) return;
+    out.push({
+      season: t.season,
+      kind,
+      competition: t.name,
+      result: finish,
+      record: addRecord(groupRecord(t.groups, nation), knockoutRecord(t.knockout, nation)),
+    });
+  };
+  for (const t of intl.history ?? []) tournament(t, "tournament");
+  for (const t of intl.confederationCupHistory ?? []) tournament(t, "confederation");
+  for (const q of (intl.qualifyingHistory ?? []) as IntlQualifyingSummary[]) {
+    const inGroup = q.groups.some((g) => g.rows.some((r) => r.nation === nation));
+    if (!inGroup) continue;
+    const playoffResults = (q.playoffs ?? []).flatMap((p) => p.rounds.flatMap((r) => r.results));
+    out.push({
+      season: q.season,
+      kind: "qualifying",
+      // The same name the federation's verdict uses (see concludedCampaigns).
+      competition: `${INTL_TOURNAMENT_NAME} qualifying`,
+      result: q.qualified.includes(nation) ? "Qualified" : "Missed out",
+      record: addRecord(groupRecord(q.groups, nation), knockoutRecord(playoffResults, nation)),
+    });
+  }
+  return out.sort((a, b) => a.season - b.season);
+}
+
+/**
+ * Which of a nation's archived campaigns belong to a stint.
+ *
+ * The range alone is ambiguous at both ends: a job taken in the offseason after
+ * that summer's campaign, or left before it, shares a season number with a
+ * campaign you didn't manage. Where the federation's verdict was logged it
+ * settles it. Older stints fall back on `campaigns`, the count the federation
+ * actually judged: surplus candidates are dropped from the start season first
+ * (a job taken after the summer's football), then from the end season.
+ */
+function stintCampaigns(
+  stint: NationalStint,
+  candidates: Candidate[],
+  log: NationalCampaignLog[],
+  jumped: Set<number>,
+  currentSeason: number,
+): CareerCampaign[] {
+  const end = stint.endSeason ?? currentSeason;
+  const inRange = candidates.filter((c) => c.season >= stint.startSeason && c.season <= end);
+  const logged = (c: Candidate) =>
+    log.find((e) => e.season === c.season && e.nation === stint.nation && e.competition === c.competition)
+    ?? null;
+  const loggedHere = log.filter((e) =>
+    e.nation === stint.nation && e.season >= stint.startSeason && e.season <= end);
+
+  let kept: Candidate[];
+  if (loggedHere.length > 0 && loggedHere.length >= stint.campaigns) {
+    // Fully logged stint: trust the log for what was judged, but keep jumped
+    // campaigns (never judged) in range so they still show.
+    kept = inRange.filter((c) => logged(c) !== null || jumped.has(c.season));
+  } else {
+    kept = [...inRange];
+    const judged = () => kept.filter((c) => !jumped.has(c.season) || logged(c) !== null).length;
+    for (const edge of [stint.startSeason, end]) {
+      while (judged() > stint.campaigns) {
+        const i = kept.findIndex((c) => c.season === edge && logged(c) === null);
+        if (i < 0) break;
+        kept.splice(i, 1);
+      }
+    }
+  }
+  return kept
+    .map((c) => ({
+      ...c,
+      jumped: jumped.has(c.season) && logged(c) === null,
+      federation: logged(c),
+    }))
+    .reverse();
+}
+
+function nationalCareer(league: LeagueStore): CareerNationalStint[] {
+  const state = league.nationalManager;
+  const log = state.campaignLog ?? [];
+  const jumped = new Set(league.aiManagedSeasons ?? []);
+  const cache = new Map<string, Candidate[]>();
+  return state.stints.map((stint): CareerNationalStint => {
+    let candidates = cache.get(stint.nation);
+    if (!candidates) {
+      candidates = nationCampaigns(league, stint.nation);
+      cache.set(stint.nation, candidates);
+    }
+    const campaigns = stintCampaigns(stint, candidates, log, jumped, league.season);
+    const counted = campaigns.filter((c) => !c.jumped);
+    const trophies: CareerTrophy[] = counted
+      .filter((c) => c.kind !== "qualifying" && c.result === "Champions")
+      .map((c) => ({
+        season: c.season,
+        kind: c.kind === "tournament" ? "world-cup" as const : "confederation-cup" as const,
+        name: c.competition,
+        nation: stint.nation,
+      }));
+    return {
+      stint,
+      campaigns,
+      totals: counted.reduce((acc, c) => addRecord(acc, c.record), ZERO),
+      trophies,
+    };
+  }).reverse();
+}
+
+function offerHistory(league: LeagueStore): CareerOfferSeason[] {
+  const clubLog = league.manager.seasonLog ?? [];
+  const nationLog = league.nationalManager.offerLog ?? [];
+  const seasons = new Set<number>([
+    ...clubLog.filter((e) => e.offers.length > 0).map((e) => e.season),
+    ...nationLog.map((e) => e.season),
+  ]);
+  const { stints } = league.manager;
+  const national = league.nationalManager.stints;
+  return [...seasons].sort((a, b) => b - a).map((season) => {
+    const club = clubLog.find((e) => e.season === season);
+    const nations = nationLog.find((e) => e.season === season)?.nations ?? [];
+    const clubOffers = club?.offers ?? [];
+    // Club offers are answered before the next season starts (God Mode aside,
+    // a new stint opens at season + 1). Index 0 is the job the save began with.
+    const tookClub = stints.find((s, i) =>
+      i > 0 && (s.startSeason === season + 1 || s.startSeason === season)
+      && clubOffers.includes(s.tid))?.tid ?? null;
+    // Country offers stand until answered, so any later stint at an offered
+    // nation that began before the next batch arrived counts.
+    const nextBatch = nationLog.find((e) => e.season > season)?.season ?? Infinity;
+    const tookNation = national.find((s, i) =>
+      nations.includes(s.nation) && s.startSeason < nextBatch
+      && (s.startSeason > season || (s.startSeason === season && i > 0)))?.nation ?? null;
+    return {
+      season,
+      clubOffers,
+      nationOffers: nations,
+      sacked: club?.sacked ?? false,
+      tookClub,
+      tookNation,
+    };
+  });
+}
+
+export function computeManagerCareer(league: LeagueStore): ManagerCareer {
+  const clubStints = clubCareer(league);
+  const nationalStints = nationalCareer(league);
+  const trophies = [
+    ...clubStints.flatMap((s) => s.trophies),
+    ...nationalStints.flatMap((s) => s.trophies),
+  ].sort((a, b) => b.season - a.season);
+  const clubTrophyCount = clubStints.reduce((n, s) => n + s.trophies.length, 0);
+  const intlTrophyCount = nationalStints.reduce((n, s) => n + s.trophies.length, 0);
+  const firstLogged = (league.manager.seasonLog ?? [])[0]?.season
+    ?? (league.nationalManager.campaignLog ?? [])[0]?.season
+    ?? null;
+
+  return {
+    clubStints,
+    nationalStints,
+    trophies,
+    offers: offerHistory(league),
+    firstLoggedSeason: firstLogged,
+    totals: {
+      clubSeasons: clubStints.reduce((n, s) => n + s.seasons.filter((x) => !x.jumped).length, 0),
+      clubs: new Set(league.manager.stints.map((s) => s.tid)).size,
+      nations: new Set(league.nationalManager.stints.map((s) => s.nation)).size,
+      league: clubStints.reduce((acc, s) => addRecord(acc, s.totals), ZERO),
+      leagueTitles: clubStints.reduce(
+        (n, s) => n + s.trophies.filter((t) => t.kind === "league").length, 0),
+      trophies: clubTrophyCount,
+      promotions: clubStints.reduce((n, s) => n + s.promotions, 0),
+      relegations: clubStints.reduce((n, s) => n + s.relegations, 0),
+      sackings: league.manager.stints.filter((s) => s.ending === "sacked").length
+        + league.nationalManager.stints.filter((s) => s.ending === "sacked").length,
+      campaigns: nationalStints.reduce((n, s) => n + s.campaigns.filter((c) => !c.jumped).length, 0),
+      international: nationalStints.reduce((acc, s) => addRecord(acc, s.totals), ZERO),
+      internationalTrophies: intlTrophyCount,
+    },
+  };
+}

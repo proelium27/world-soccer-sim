@@ -250,6 +250,21 @@ export function reviewSeason(input: ReviewInput): ManagerReview {
       lastVerdict: {
         ...verdict, sacked, season: league.season, previousConfidence: manager.confidence,
       },
+      // The history page's record of this verdict. Display-only: nothing reads
+      // it back into the sim.
+      seasonLog: [
+        ...(manager.seasonLog ?? []),
+        {
+          season: league.season,
+          tid: userTid,
+          expectedRank: mine.expectedRank,
+          clubs: mine.clubs,
+          previousConfidence: manager.confidence,
+          confidence: verdict.confidence,
+          sacked,
+          offers: offers.map((o) => o.tid),
+        },
+      ],
     },
     verdict: { ...verdict, sacked },
   };
