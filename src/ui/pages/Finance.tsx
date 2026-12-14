@@ -368,7 +368,9 @@ export function Finance() {
             />
           </div>
           <div className="fin-stat-sub">
-            {Math.round(capUsed * 100)}% of a {currency.format(cap)} ceiling
+            {capUsed > 1
+              ? <>Over your {currency.format(cap)} ceiling, so income won&apos;t add to it</>
+              : <>{Math.round(capUsed * 100)}% of a {currency.format(cap)} ceiling</>}
             <HelpHint>
               Your club can only bank so much income. The ceiling rises with your hype and with
               how rich your league is, and prize money, hype revenue or your season allocation
