@@ -31,6 +31,10 @@ function StatCard({ label, value, sub }: { label: string; value: ReactNode; sub?
   );
 }
 
+function plural(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+}
+
 function wdl(r: Record6): string {
   return `${r.won}-${r.drawn}-${r.lost}`;
 }
@@ -103,7 +107,7 @@ function ClubStintCard({ job }: { job: CareerClubStint }) {
           <Ending ending={stint.ending} />
         </div>
         <div className="text-muted small">
-          {job.seasons.filter((s) => !s.jumped).length} completed seasons · league record {wdl(job.totals)}
+          {plural(job.seasons.filter((s) => !s.jumped).length, "completed season")} · league record {wdl(job.totals)}
           {" · "}{job.trophies.length} {job.trophies.length === 1 ? "trophy" : "trophies"}
           {job.promotions > 0 && ` · ${job.promotions} promoted`}
           {job.relegations > 0 && ` · ${job.relegations} relegated`}
@@ -143,7 +147,7 @@ function ClubStintCard({ job }: { job: CareerClubStint }) {
                     <td className="sh-season">
                       <Link to={`/club/${stint.tid}/${s.season}`}>{seasonYear(s.season)}</Link>
                     </td>
-                    <td>{s.competitionName}</td>
+                    <td className="text-nowrap">{s.competitionName}</td>
                     <td className="text-end">{ordinal(r.position)}<span className="text-muted small">/{r.teamsInComp}</span></td>
                     <td className="text-end sh-divide">{r.row.played}</td>
                     <td className="text-end">{r.row.won}</td>
@@ -196,7 +200,7 @@ function NationalStintCard({ job }: { job: CareerNationalStint }) {
           <Ending ending={stint.ending} />
         </div>
         <div className="text-muted small">
-          {job.campaigns.filter((c) => !c.jumped).length} campaigns · record {wdl(job.totals)}
+          {plural(job.campaigns.filter((c) => !c.jumped).length, "campaign")} · record {wdl(job.totals)}
           {" · "}{job.trophies.length} {job.trophies.length === 1 ? "title" : "titles"}
         </div>
       </div>
@@ -225,7 +229,7 @@ function NationalStintCard({ job }: { job: CareerNationalStint }) {
               {rows.map((c) => (
                 <tr key={`${c.season}-${c.competition}`} className={c.jumped ? "text-muted" : undefined}>
                   <td className="sh-season">{seasonYear(c.season)}</td>
-                  <td>{c.competition}</td>
+                  <td className="text-nowrap">{c.competition}</td>
                   <td>
                     {c.result === "Champions"
                       ? <span className="badge bg-success">Champions</span>
@@ -347,7 +351,7 @@ export function ManagerHistory() {
                 <StatCard
                   label="International"
                   value={wdl(totals.international)}
-                  sub={`${totals.campaigns} campaigns with ${totals.nations} ${totals.nations === 1 ? "country" : "countries"}`}
+                  sub={`${plural(totals.campaigns, "campaign")} with ${totals.nations} ${totals.nations === 1 ? "country" : "countries"}`}
                 />
               </div>
             )}
