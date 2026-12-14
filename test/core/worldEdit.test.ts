@@ -88,6 +88,16 @@ describe("rebuildCountry", () => {
     expect(direct[0].academyOffset).toBe(5);
   });
 
+  it("clears the queue when a queued strength is set back to the live one", () => {
+    const fr = divisionsOf(WORLD, "France");
+    const queued = queueCountryEdit(WORLD, undefined, "France", { ...leagueSpecFromDivisions(fr), strengthOffset: 12 })!;
+    expect(editedCountries(WORLD, queued)).toEqual(new Set(["France"]));
+    const back = queueCountryEdit(WORLD, queued, "France", {
+      ...leagueSpecFromDivisions(divisionsOf(queued, "France")), strengthOffset: competitionStrengthOffset(fr[0]),
+    });
+    expect(back).toBeUndefined();
+  });
+
   it("refuses a split that the division's size can't lose", () => {
     const custom = buildCompetitions([{
       country: "Freedonia", d1Teams: 30, d1Conferences: { names: ["A", "B"], crossRounds: 0 },

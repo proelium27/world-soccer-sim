@@ -155,6 +155,7 @@ function rolloverLines(
   isUserCountry: boolean,
 ): string[] {
   const r = resolveLeagueSpec(spec);
+  const was = liveDivisions.length > 0 ? resolveLeagueSpec(leagueSpecFromDivisions(liveDivisions)) : null;
   const sizes = [r.d1Teams, r.d2Teams, r.d3Teams].slice(0, r.divisions);
   const names = [spec.d1Name, spec.d2Name, spec.d3Name];
   const lines: string[] = [];
@@ -170,6 +171,14 @@ function rolloverLines(
   liveDivisions.slice(r.divisions).forEach((d, i) => {
     lines.push(`${d.name} goes: its ${liveCounts[r.divisions + i]} clubs fold.`);
   });
+  // A league that has no places of its own sends a strong or a weak league's
+  // number, so moving its strength across that line moves its places too.
+  if (was && r.region === "europe" && (r.cupSlots !== was.cupSlots || r.shieldSlots !== was.shieldSlots)) {
+    lines.push(
+      `It sends ${r.cupSlots} to the Continental Cup and ${r.shieldSlots} to the Shield, not ${was.cupSlots} and `
+      + `${was.shieldSlots}. Set the places above if you'd rather keep them.`,
+    );
+  }
   if (isUserCountry && lines.length > 0) {
     lines.push("Your club never folds. If its division goes, it drops into the lowest one left.");
   }
@@ -221,7 +230,22 @@ function CountryEditor({
             if (next.linkMoney !== undefined) setLinkMoney(next.linkMoney);
             if (next.spec) setSpec(normalizeLeagueSpec(next.spec));
           }}
-          onSpec={(next) => setSpec((s) => applySpecEdit({ ...entry, spec: s }, next))}
+          onSpec={(next) => setSpec((s) => {
+            const out = applySpecEdit({ ...entry, spec: s }, next);
+            // Dragging the dial back to where it started is no edit, so the
+            // money it moved on the way goes back too.
+            if (next.strengthOffset !== undefined
+              && next.strengthOffset === resolveLeagueSpec(start).strengthOffset) {
+              delete out.strengthOffset;
+              delete out.budgetScale;
+              return normalizeLeagueSpec({
+                ...out,
+                ...(start.strengthOffset !== undefined ? { strengthOffset: start.strengthOffset } : {}),
+                ...(start.budgetScale !== undefined ? { budgetScale: start.budgetScale } : {}),
+              });
+            }
+            return out;
+          })}
         >
           <ForeignRulesEditor
             id={`gm-rules-${country}`}
@@ -257,7 +281,7 @@ function CountryEditor({
             type="button"
             className="btn btn-sm btn-outline-secondary"
             disabled={!dirty || busy}
-            onClick={() => { setSpec(start); setRules(null); }}
+            onClick={() => { setSpec(start); setRules(null); setLinkMoney(true); }}
           >
             Discard edits
           </button>

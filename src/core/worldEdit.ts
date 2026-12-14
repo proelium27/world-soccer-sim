@@ -26,7 +26,8 @@
  * Pure and rng-free.
  */
 import {
-  buildCompetitions, competitionAcademyOffset, competitionTeamCount, divisionsOf, normalizeLeagueSpec,
+  buildCompetitions, competitionAcademyOffset, competitionStrengthOffset, competitionTeamCount, divisionsOf,
+  normalizeLeagueSpec,
   resolveLeagueSpec, type Competition, type LeagueSpec,
 } from "./competitions.js";
 import type { StoredTeam } from "./teams/clubs.js";
@@ -238,7 +239,25 @@ export function queueCountryEdit(
   const structure = retired ? { nextId: nextCompetitionId(live, pending, retired) } : null;
   const rebuilt = rebuildCountry(divisionsOf([...base], country), edited, foreignRules, structure);
   if (rebuilt === null) return null;
-  return settle(live, replaceCountry(base, country, rebuilt));
+  return settle(live, replaceCountry(base, country, rebuilt.map((c) => liveOffsets(c, live))));
+}
+
+/**
+ * A queued division whose strength and academy resolve to what the live one
+ * plays at carries the live fields as stored. Without this, a queued strength
+ * edit set back to the live value leaves an explicit number where the live
+ * table has none (the country default), and the queue never settles.
+ */
+function liveOffsets(c: Competition, live: readonly Competition[]): Competition {
+  const was = live.find((l) => l.id === c.id);
+  if (!was || competitionStrengthOffset(c) !== competitionStrengthOffset(was)
+    || competitionAcademyOffset(c) !== competitionAcademyOffset(was)) return c;
+  const out: Competition = { ...c };
+  delete out.strengthOffset;
+  delete out.academyOffset;
+  if (was.strengthOffset !== undefined) out.strengthOffset = was.strengthOffset;
+  if (was.academyOffset !== undefined) out.academyOffset = was.academyOffset;
+  return out;
 }
 
 /** A country a save may add: a name no live or queued league already uses. */
