@@ -585,7 +585,8 @@ function PositionAward({
                 <th className="d-none d-sm-table-cell">Club</th>
                 {kind.showAge && <th className="text-end">Age</th>}
                 <th className="text-end">{kind.keyStat.label}</th>
-                <th className="text-end">Rtg</th>
+                {/* The Age column costs a phone its room, so the rating gives way there. */}
+                <th className={kind.showAge ? "text-end d-none d-sm-table-cell" : "text-end"}>Rtg</th>
                 <th className="text-end">Pts</th>
               </tr>
             </thead>
@@ -609,7 +610,9 @@ function PositionAward({
                       <td className="text-end">{who?.born !== undefined ? season - who.born : "—"}</td>
                     )}
                     <td className="text-end">{s ? kind.keyStat.value(s) : "—"}</td>
-                    <td className="text-end">{s ? s.avgRating.toFixed(2) : "—"}</td>
+                    <td className={kind.showAge ? "text-end d-none d-sm-table-cell" : "text-end"}>
+                      {s ? s.avgRating.toFixed(2) : "—"}
+                    </td>
                     <td className="text-end fw-semibold">{e.score.toFixed(2)}</td>
                   </tr>
                 );

@@ -612,14 +612,15 @@ export function AwardsTab() {
       </Row>
 
       <Row>
-        <Col>
+        <Col wide>
+          {/* Full width: a column per award (13 of them) doesn't fit half a page. */}
           <Panel
             title="Awards by club"
             note="Credited to the club he was at that season, not the one he plays for now."
           >
             <RankTable
               rows={trivia.clubs}
-              headers={["Club", "BdO", "World XI", "POTS", "Boot", "TOTS", "Total"]}
+              headers={["Club", ...TALLY_COLUMNS.map((k) => AWARD_SHORT[k])]}
               render={(r: ClubAwardRow) => [
                 <ClubCell tid={r.tid} />,
                 ...tallyCells(r, "total"),
@@ -628,11 +629,11 @@ export function AwardsTab() {
             />
           </Panel>
         </Col>
-        <Col>
+        <Col wide>
           <Panel title="Awards by country" note="Where the winners were born, wherever they play.">
             <RankTable
               rows={trivia.nations}
-              headers={["Country", "BdO", "World XI", "POTS", "Boot", "TOTS", "Total"]}
+              headers={["Country", ...TALLY_COLUMNS.map((k) => AWARD_SHORT[k])]}
               render={(r: NationAwardRow) => [
                 <span className="d-inline-flex align-items-center gap-1">
                   <Flag nationality={r.nationality} tip={false} />

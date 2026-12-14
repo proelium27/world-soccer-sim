@@ -2312,7 +2312,7 @@ export function Manual() {
             the game showed him all season (ages tick over when you advance to the next season, so
             a player listed at 20 all year is still eligible). It's the Ballon d'Or exactly, just run
             over the under-21s: match rating, overall, goals and assists on one worldwide scale,
-            with cup runs, trophies and your summer with your country on top, and the same 19 league
+            with cup runs, trophies and his summer with his country on top, and the same 19 league
             games needed to qualify. If no youngster in the world plays that many, the bar drops to
             half the games of whoever played the most, so a one-game cameo never wins it. A teenager at a club in the Americas is discounted the same
             way he would be for the Ballon d'Or, and there's no Americas version of this one.

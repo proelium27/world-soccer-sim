@@ -84,7 +84,12 @@ export function capSeason(
   if (items.length <= NEWS_FEED_SEASON_LIMIT) return { rows: items, hidden: 0 };
   const mine: { i: number; item: FeedItem }[] = [];
   const rest: { i: number; item: FeedItem }[] = [];
-  items.forEach((item, i) => (involvesUser(item) ? mine : rest).push({ i, item }));
+  // The season's honours are kept like the user's own news. They sit at the
+  // very end of the timeline, so cutting the rest in time order always dropped
+  // them first: a busy season never showed its Ballon d'Or or Golden Boy. They
+  // are already scope-filtered and bounded (a few dozen at most), so the DOM
+  // stays capped.
+  items.forEach((item, i) => (involvesUser(item) || item.kind === "award" ? mine : rest).push({ i, item }));
   // A season can legitimately be all-yours and over the cap; the user's own
   // news is never the thing that gets cut, so the budget can go negative and
   // slice(0, <=0) correctly takes none of the rest.
