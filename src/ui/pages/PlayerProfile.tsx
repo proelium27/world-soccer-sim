@@ -110,6 +110,7 @@ export function PlayerProfile() {
     shieldHistory: league.shieldHistory,
     americasCupHistory: league.americasCupHistory,
     domesticCupHistory: league.domesticCupHistory,
+    clubWorldCups: [...(league.clubWorldCupHistory ?? []), ...(league.clubWorldCup ? [league.clubWorldCup] : [])],
   });
 
   const histBySeasonDesc = [...player.hist].sort((a, b) => b.season - a.season);

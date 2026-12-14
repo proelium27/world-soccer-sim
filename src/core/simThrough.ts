@@ -17,6 +17,7 @@ import { emptySeasonStats } from "./players/types.js";
 import { moveSeasonRowTo, addMatchToSeasonRow, copySeasonRow } from "./players/seasonStints.js";
 import { applyInjuries } from "./injuries.js";
 import { superCupsPending, playSuperCups } from "./superCup/superCup.js";
+import { ensureClubWorldCupDrawn } from "./clubWorldCup/clubWorldCup.js";
 import { applySuspensions, isSuspended } from "./suspensions.js";
 import { runAITransferMarket } from "./ai/transferMarket.js";
 import { protectedStarPids, lastCompletedSeason } from "./transfers/protectedStars.js";
@@ -734,7 +735,7 @@ export function simThrough(
     }).manager
     : league.manager;
 
-  return {
+  const out: LeagueStore = {
     ...league,
     teams: currentTeams,
     players: currentPlayers,
@@ -757,4 +758,8 @@ export function simThrough(
     titlePlayoffs,
     superCups,
   };
+  // Entering a Club World Cup summer: draw it now, on the end-of-season squads,
+  // so the groups are there to look at before the first stage is played. Pure,
+  // on its own draw stream, and only adds the competition's own field.
+  return enteringOffseason ? ensureClubWorldCupDrawn(out) : out;
 }

@@ -50,6 +50,7 @@ import { continentalSlotOverrides } from "./cup/qualification.js";
 import { buildDomesticCups } from "./domesticCup/cup.js";
 import { archiveDomesticCup } from "./domesticCup/archive.js";
 import { buildSuperCups } from "./superCup/superCup.js";
+import { finishClubWorldCup, archiveClubWorldCup } from "./clubWorldCup/clubWorldCup.js";
 import { computeCountrySwaps, applyCompetitionSwaps, stepAcademyBaseConvergence } from "./promotion.js";
 import {
   playPromotionPlayoffs, playoffOutcomes, playoffsForSeason, completePromotionPlayoffs,
@@ -230,6 +231,24 @@ export function simOffseasonReporting(
   // is normally a no-op; here it also completes any stages the user didn't play
   // by hand, keeping the advance self-contained. No shared-`rng` draw — every
   // international match runs on its own seeded stream (see simIntl.ts).
+  // The Club World Cup, in a summer that holds one, comes first: club football
+  // closing out the club season, before the internationals, exactly the order
+  // the Dashboard offers the stages in. Whatever the user didn't play by hand is
+  // played here (each match on its own stream, so eager and lazy are the same
+  // games), then the edition is archived with its box scores folded into
+  // player lines. It writes nothing but its own two fields.
+  league = finishClubWorldCup(league);
+  if (league.clubWorldCup && league.clubWorldCup.season === league.season) {
+    league = {
+      ...league,
+      clubWorldCup: null,
+      clubWorldCupHistory: [
+        ...(league.clubWorldCupHistory ?? []),
+        archiveClubWorldCup(league.clubWorldCup, league.players),
+      ],
+    };
+  }
+
   const intl = simThroughInternational(league.international, league.players, league.lid, league.season);
   league = { ...league, international: intl.international, players: intl.players };
 

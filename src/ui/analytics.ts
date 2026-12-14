@@ -93,6 +93,8 @@ export interface GameEvents {
    * stop for or one they walk straight past.
    */
   super_cups_played: { count: number; userWon: boolean };
+  /** A Club World Cup reached its final through a button (not the advance). */
+  club_world_cup_finished: { userWon: boolean };
   /**
    * The user took charge of a national team. A rare, deliberate moment — once
    * every few seasons at most — and the only signal for whether anyone manages

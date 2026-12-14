@@ -16,6 +16,7 @@ import { DomesticCup } from "./pages/DomesticCup.js";
 import { PromotionPlayoffs } from "./pages/PromotionPlayoffs.js";
 import { TitlePlayoffs } from "./pages/TitlePlayoffs.js";
 import { ChampionsCups } from "./pages/ChampionsCups.js";
+import { ClubWorldCupPage } from "./pages/ClubWorldCup.js";
 import { NTWorldCup } from "./pages/nationalTeams/WorldCup.js";
 import { NTMySquad } from "./pages/nationalTeams/MySquad.js";
 import { NTPlayerPool } from "./pages/nationalTeams/PlayerPool.js";
@@ -141,6 +142,7 @@ export function App() {
             <Route path="/promotion-playoffs" element={<PromotionPlayoffs />} />
             <Route path="/title-playoffs" element={<TitlePlayoffs />} />
             <Route path="/champions-cups" element={<ChampionsCups />} />
+            <Route path="/club-world-cup" element={<ClubWorldCupPage />} />
             <Route path="/national-teams/my-squad" element={<NTMySquad />} />
             <Route path="/national-teams/player-pool" element={<NTPlayerPool />} />
             <Route path="/national-teams/federation" element={<NTFederation />} />

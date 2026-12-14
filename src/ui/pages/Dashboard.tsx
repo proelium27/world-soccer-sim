@@ -17,6 +17,7 @@ import { isIntlStagePending, editableSquad } from "../../core/international/inde
 import { playoffsPending } from "../../core/playoffStages.js";
 import { PlayoffStageCard } from "../components/PlayoffStageCard.js";
 import { superCupsPending } from "../../core/superCup/superCup.js";
+import { ClubWorldCupStageCard, clubWorldCupStageOffered } from "../components/ClubWorldCupStageCard.js";
 import { projectAcademyCheckpoints } from "../../core/academyPipeline.js";
 import {
   intlStageButton,
@@ -296,6 +297,8 @@ function DashboardBody({ league, userTeam }: { league: LeagueStore; userTeam: St
       // preseason's super cups are exactly that. Archived ones belong to
       // seasons the panel has already stopped reporting.
       superCups: league.superCups ?? [],
+      // The live one only, filed under the season whose summer it is played in.
+      clubWorldCups: league.clubWorldCup ? [league.clubWorldCup] : [],
       international: league.international,
     });
     const shownTrophies = [
@@ -342,6 +345,7 @@ function DashboardBody({ league, userTeam }: { league: LeagueStore; userTeam: St
     league.americasCup, league.americasCupHistory,
     league.promotionPlayoffs,
     league.superCups,
+    league.clubWorldCup,
     league.debtSanctions,
   ]);
 
@@ -581,6 +585,8 @@ function DashboardBody({ league, userTeam }: { league: LeagueStore; userTeam: St
                   onStage={() => playoffStageAction("stage")}
                   onThrough={() => playoffStageAction("through")}
                 />
+              ) : clubWorldCupStageOffered(league) ? (
+                <ClubWorldCupStageCard simming={simming} onSkip={() => navigate("/set-scouting")} />
               ) : isIntlStagePending(league.international) ? (
                 <>
                   <p className="card-text">

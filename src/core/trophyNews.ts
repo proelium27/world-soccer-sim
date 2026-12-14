@@ -2,6 +2,8 @@ import type { CupState } from "./cup/types.js";
 import type { SuperCupTie } from "./superCup/types.js";
 import { superCupChampion } from "./superCup/types.js";
 import type { IntlTournamentSummary } from "./international/types.js";
+import type { ClubWorldCup } from "./clubWorldCup/types.js";
+import { CLUB_WORLD_CUP_NAME } from "./constants.js";
 
 /**
  * Which competition a trophy row is reporting. The two club competitions name a
@@ -12,6 +14,7 @@ export type TrophyNewsKind =
   | "continentalShield"
   | "americasCup"
   | "superCup"
+  | "clubWorldCup"
   | "worldCup"
   | "confederationCup";
 
@@ -59,6 +62,11 @@ export interface TrophyRecords {
    */
   superCups?: SuperCupTie[];
   superCupHistory?: SuperCupTie[];
+  /**
+   * The live Club World Cup and every archived one. Optional for the same
+   * reason as the super cups. Filed under the season whose summer hosted it.
+   */
+  clubWorldCups?: ClubWorldCup[];
   international: {
     history: IntlTournamentSummary[];
     confederationCupHistory: IntlTournamentSummary[];
@@ -120,6 +128,15 @@ export function trophyNewsBySeason(records: TrophyRecords): Map<number, TrophyNe
   for (const sc of records.superCups ?? []) addSuperCup(sc);
   for (const sc of records.superCupHistory ?? []) addSuperCup(sc);
 
+  // The Club World Cup files under the season whose summer it was played in,
+  // the same convention the international tournaments below follow. Only the
+  // final carries a score worth quoting.
+  for (const cwc of records.clubWorldCups ?? []) {
+    if (cwc.championTid === null) continue;
+    const final = cwc.ties.find((t) => t.round === 3);
+    add(cwc.season, { kind: "clubWorldCup", name: CLUB_WORLD_CUP_NAME, tid: cwc.championTid, ...(final ? { score: finalScore(final, cwc.championTid) } : {}) });
+  }
+
   const addTournament = (s: IntlTournamentSummary, kind: TrophyNewsKind): void => {
     const { champion, runnerUp } = s.finalScore;
     const pens = s.finalScore.pens;
@@ -140,4 +157,14 @@ export function trophyNewsBySeason(records: TrophyRecords): Map<number, TrophyNe
   }
 
   return out;
+}
+
+/** "2-1", "1-1 (4-3 pens)", from the winner's side. */
+function finalScore(
+  t: { home: number; homeGoals: number; awayGoals: number; wentToPens: boolean; homePens: number; awayPens: number },
+  winner: number,
+): string {
+  const [w, l] = t.home === winner ? [t.homeGoals, t.awayGoals] : [t.awayGoals, t.homeGoals];
+  const [wp, lp] = t.home === winner ? [t.homePens, t.awayPens] : [t.awayPens, t.homePens];
+  return t.wentToPens ? `${w}-${l} (${wp}-${lp} pens)` : `${w}-${l}`;
 }

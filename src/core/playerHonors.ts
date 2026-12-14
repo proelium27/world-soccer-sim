@@ -3,6 +3,7 @@ import type { ArchivedPlayer } from "./players/archive.js";
 import type { SeasonHistoryEntry } from "./standings.js";
 import type { CupState } from "./cup/types.js";
 import type { DomesticCupState } from "./domesticCup/types.js";
+import type { ClubWorldCup } from "./clubWorldCup/types.js";
 
 /**
  * The completed cups a career is measured against. Passed in rather than read
@@ -14,6 +15,8 @@ export interface HonorCups {
   shieldHistory?: CupState[];
   americasCupHistory?: CupState[];
   domesticCupHistory?: DomesticCupState[];
+  /** Club World Cups, live and archived. Display only: nothing scores off it. */
+  clubWorldCups?: ClubWorldCup[];
 }
 
 /** One league's share of an honour: which competition (by compId), and the seasons. */
@@ -55,6 +58,8 @@ export interface PlayerHonors {
   shields: number[];
   /** Seasons his club won the Americas Cup while he was in the squad. */
   americasCups: number[];
+  /** Seasons (whose summer hosted it) his club won the Club World Cup while he was in the squad. */
+  clubWorldCups: number[];
   /** Seasons his club won its domestic cup while he was in the squad. */
   domesticCups: number[];
   /**
@@ -164,6 +169,7 @@ function honorsOf(
   const continentalCups: number[] = [];
   const shields: number[] = [];
   const americasCups: number[] = [];
+  const clubWorldCups: number[] = [];
   const domesticCups: number[] = [];
   const leagueTitlesByComp = new Map<number, number[]>();
   const playerOfSeasonByComp = new Map<number, number[]>();
@@ -188,6 +194,13 @@ function honorsOf(
   for (const cup of cups.americasCupHistory ?? []) {
     if (cup.championTid != null && squadTid(cup.season) === cup.championTid) {
       americasCups.push(cup.season);
+    }
+  }
+  // Played in the summer after the season it is filed under, by that season's
+  // squads, so the same squad test as the cups above.
+  for (const cwc of cups.clubWorldCups ?? []) {
+    if (cwc.championTid != null && squadTid(cwc.season) === cwc.championTid) {
+      clubWorldCups.push(cwc.season);
     }
   }
   for (const cup of cups.domesticCupHistory ?? []) {
@@ -256,6 +269,7 @@ function honorsOf(
     continentalCups,
     shields,
     americasCups,
+    clubWorldCups,
     domesticCups,
     leagueTitlesByComp: splitOf(leagueTitlesByComp, (compId, seasons) => ({ compId, seasons })),
     playerOfSeasonByComp: splitOf(playerOfSeasonByComp, (compId, seasons) => ({ compId, seasons })),
@@ -278,6 +292,7 @@ function honorsOf(
       continentalCups.length > 0 ||
       shields.length > 0 ||
       americasCups.length > 0 ||
+      clubWorldCups.length > 0 ||
       domesticCups.length > 0,
   };
 }
