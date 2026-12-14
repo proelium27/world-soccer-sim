@@ -617,7 +617,10 @@ function migrateFields(league: LeagueStore): LeagueStore {
     // fee talk carries on into terms when the club accepts. A "terms" record
     // missing its data can never be signed safely, so it reads as dead talks.
     negotiations: (anyVersion.negotiations ?? []).map((n) =>
-      n.status === "terms" && !(n.terms && Array.isArray(n.terms.offers) && n.terms.ask)
+      n.status === "terms" && !(
+        n.terms && Array.isArray(n.terms.offers) && n.terms.ask
+        && typeof n.terms.age === "number" && typeof n.terms.minSalary === "number"
+      )
         ? { ...n, status: "collapsed" as const }
         : n,
     ),

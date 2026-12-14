@@ -17,8 +17,9 @@
  *    clubs for a pay cut);
  *  - scaled by how he sees the club (`appealScore`, clubAppeal.ts), the same
  *    score that already decides whether he's Keen or Reluctant;
- *  - his preferred length is the age-based default, and each season off it
- *    costs TERMS_LENGTH_PREMIUM.
+ *  - his preferred length is the age-based default, and what a season off it
+ *    is worth depends on his age (lengthFactor): a veteran takes a little less
+ *    for a longer deal, a young player wants more to be tied down long.
  *
  * How far he'll come down is one hidden roll per window from the window seed
  * (its own salt, TERMS_SEED_SALT), so it never touches
@@ -32,6 +33,8 @@ import { contractTerms, WEEKS_PER_SEASON } from "../contracts.js";
 import {
   TERMS_MOVE_RAISE, TERMS_APPEAL_WEIGHT, TERMS_APPEAL_SCORE_MIN, TERMS_APPEAL_SCORE_MAX,
   TERMS_FLEX_MIN, TERMS_FLEX_MAX, TERMS_LENGTH_PREMIUM, TERMS_LOWBALL_FACTOR,
+  TERMS_YOUNG_AGE, TERMS_VETERAN_AGE, TERMS_YOUNG_LONG_PREMIUM, TERMS_YOUNG_SHORT_PREMIUM,
+  TERMS_VETERAN_LONG_DISCOUNT,
   TERMS_MAX_ROUNDS, TERMS_COUNTER_GAP_SHARE,
   EXTENSION_LENGTH_USER_MIN, EXTENSION_LENGTH_USER_MAX,
 } from "../constants.js";
@@ -60,6 +63,10 @@ export interface PersonalTerms {
   ask: TermsOffer;
   /** The lowest salary he'll take at his preferred length. Hidden. */
   floor: number;
+  /** His age when talks opened; sets how he values contract length. */
+  age: number;
+  /** His salary before the move. No length trade-off takes him below it. */
+  minSalary: number;
   /** The user's wage offers, most recent last. */
   offers: TermsOffer[];
   /** His current counter, which he will sign right now. */
@@ -88,7 +95,7 @@ export function openingDemand(
   season: number,
   appeal: number,
   flexRoll: number,
-): { ask: TermsOffer; floor: number } {
+): Pick<PersonalTerms, "ask" | "floor" | "age" | "minSalary"> {
   const standard = contractTerms(player, season);
   const current = player.contract.salary;
   const base = Math.max(standard.salary, current * (1 + TERMS_MOVE_RAISE));
@@ -98,31 +105,61 @@ export function openingDemand(
   const askSalary = Math.max(current, roundSalary(base * (1 - TERMS_APPEAL_WEIGHT * score)));
   const flex = TERMS_FLEX_MIN + flexRoll * (TERMS_FLEX_MAX - TERMS_FLEX_MIN);
   const floor = Math.min(askSalary, Math.max(current, roundSalary(askSalary * (1 - flex))));
-  return { ask: { salary: askSalary, lengthSeasons: standard.lengthSeasons }, floor };
+  return {
+    ask: { salary: askSalary, lengthSeasons: standard.lengthSeasons },
+    floor,
+    age: season - player.born,
+    minSalary: current,
+  };
 }
 
-function lengthFactor(preferred: number, lengthSeasons: number): number {
-  return 1 + TERMS_LENGTH_PREMIUM * Math.abs(lengthSeasons - preferred);
+export type LengthOutlook = "young" | "prime" | "veteran";
+
+/** How a player of this age values contract length (see TERMS_LENGTH_PREMIUM). */
+export function lengthOutlook(age: number): LengthOutlook {
+  if (age <= TERMS_YOUNG_AGE) return "young";
+  if (age >= TERMS_VETERAN_AGE) return "veteran";
+  return "prime";
 }
 
-/** What he'd open at for a given length: his ask, plus the premium for going off his preferred length. */
-export function askAt(terms: Pick<PersonalTerms, "ask">, lengthSeasons: number): number {
-  return roundSalary(terms.ask.salary * lengthFactor(terms.ask.lengthSeasons, lengthSeasons));
+type LengthTerms = Pick<PersonalTerms, "ask" | "age" | "minSalary">;
+
+function lengthFactor(terms: LengthTerms, lengthSeasons: number): number {
+  const off = lengthSeasons - terms.ask.lengthSeasons;
+  if (off === 0) return 1;
+  const seasonsOff = Math.abs(off);
+  switch (lengthOutlook(terms.age)) {
+    case "young":
+      return 1 + seasonsOff * (off > 0 ? TERMS_YOUNG_LONG_PREMIUM : TERMS_YOUNG_SHORT_PREMIUM);
+    case "veteran":
+      return off > 0
+        ? 1 - seasonsOff * TERMS_VETERAN_LONG_DISCOUNT
+        : 1 + seasonsOff * TERMS_LENGTH_PREMIUM;
+    case "prime":
+      return 1 + seasonsOff * TERMS_LENGTH_PREMIUM;
+  }
+}
+
+/** What he'd open at for a given length: his ask, adjusted for the length (never below his current pay). */
+export function askAt(terms: LengthTerms, lengthSeasons: number): number {
+  return Math.max(terms.minSalary, roundSalary(terms.ask.salary * lengthFactor(terms, lengthSeasons)));
 }
 
 /** The lowest salary he'll sign for at a given length. Hidden from the user. */
-export function needAt(terms: Pick<PersonalTerms, "ask" | "floor">, lengthSeasons: number): number {
-  return roundSalary(terms.floor * lengthFactor(terms.ask.lengthSeasons, lengthSeasons));
+export function needAt(terms: LengthTerms & Pick<PersonalTerms, "floor">, lengthSeasons: number): number {
+  return Math.max(terms.minSalary, roundSalary(terms.floor * lengthFactor(terms, lengthSeasons)));
 }
 
 /**
- * How strong an offer is relative to his ask at its length. Ordered exactly as
- * respondToTerms compares offers (ask and need scale by the same length
- * factor), so the UI can refuse a non-improving offer without knowing the
- * hidden floor.
+ * How strong an offer is: its salary as a fraction of what he needs at its
+ * length. This is the exact comparison respondToTerms makes, so the UI can
+ * refuse a non-improving offer that would end talks. Never displayed.
  */
-export function offerStrength(terms: Pick<PersonalTerms, "ask">, offer: TermsOffer): number {
-  return offer.salary / (terms.ask.salary * lengthFactor(terms.ask.lengthSeasons, offer.lengthSeasons));
+export function offerStrength(
+  terms: LengthTerms & Pick<PersonalTerms, "floor">,
+  offer: TermsOffer,
+): number {
+  return offer.salary / needAt(terms, offer.lengthSeasons);
 }
 
 export type TermsOutcome =
@@ -141,15 +178,15 @@ export type TermsOutcome =
  * that length, so trading a year of contract for wage counts as movement.
  */
 export function respondToTerms(
-  terms: Pick<PersonalTerms, "ask" | "floor" | "offers">,
+  terms: Pick<PersonalTerms, "ask" | "floor" | "age" | "minSalary" | "offers">,
   offer: TermsOffer,
 ): TermsOutcome {
   const need = needAt(terms, offer.lengthSeasons);
   if (offer.salary >= need) return { kind: "accepted", terms: offer };
   if (offer.salary < need * TERMS_LOWBALL_FACTOR) return { kind: "walked" };
-  const ratio = offer.salary / need;
+  const ratio = offerStrength(terms, offer);
   const bestPrior = terms.offers.length > 0
-    ? Math.max(...terms.offers.map((o) => o.salary / needAt(terms, o.lengthSeasons)))
+    ? Math.max(...terms.offers.map((o) => offerStrength(terms, o)))
     : null;
   if (bestPrior !== null && ratio <= bestPrior) return { kind: "walked" };
   if (terms.offers.length + 1 >= TERMS_MAX_ROUNDS) return { kind: "walked" };

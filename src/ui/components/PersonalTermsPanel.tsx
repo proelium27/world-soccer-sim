@@ -2,9 +2,9 @@ import { useMemo, useState } from "react";
 import { useLeague } from "../context/LeagueContext.js";
 import type { TransferNegotiation } from "../../core/transfers/negotiation.js";
 import {
-  termsWageCharge, termsSigningBlocked, userSpendPolicy,
+  termsWageCharge, termsBlockReason, userSpendPolicy,
 } from "../../core/transfers/negotiation.js";
-import { askAt, offerStrength } from "../../core/transfers/personalTerms.js";
+import { askAt, lengthOutlook, offerStrength } from "../../core/transfers/personalTerms.js";
 import { affordable } from "../../core/finance/debt.js";
 import { WEEKS_PER_SEASON, weeklyWage } from "../../core/contracts.js";
 import {
@@ -16,6 +16,13 @@ const LENGTH_OPTIONS = Array.from(
   { length: EXTENSION_LENGTH_USER_MAX - EXTENSION_LENGTH_USER_MIN + 1 },
   (_, i) => EXTENSION_LENGTH_USER_MIN + i,
 );
+
+/** How he weighs contract length, in his own terms (personalTerms.ts lengthFactor). */
+const LENGTH_HINT: Record<ReturnType<typeof lengthOutlook>, string> = {
+  young: "He backs himself, so tying him down longer costs extra.",
+  prime: "",
+  veteran: "He'd take a little less for the security of a longer deal.",
+};
 
 function seasons(n: number): string {
   return `${n} season${n === 1 ? "" : "s"}`;
@@ -41,7 +48,8 @@ export function PersonalTermsPanel({
   const pid = negotiation.pid;
   // Re-runs every purchase gate, which builds the world's club contexts, so
   // only when the league changes rather than on each keystroke.
-  const blocked = useMemo(() => (league ? termsSigningBlocked(league, pid) : false), [league, pid]);
+  const block = useMemo(() => (league ? termsBlockReason(league, pid) : null), [league, pid]);
+  const blocked = block !== null;
   if (!league) return null;
   const user = league.teams.find((t) => t.tid === league.meta.userTid);
   const player = league.players.find((p) => p.pid === pid);
@@ -67,6 +75,23 @@ export function PersonalTermsPanel({
   // shows the price of going off his preference before you offer anything.
   const askForLength = askAt(terms, length);
 
+  if (block === "dead") {
+    return (
+      <div className="d-flex flex-column gap-1 align-items-start">
+        <small className="text-danger">
+          He&apos;s gone elsewhere, so this deal is off. Nothing was paid.
+        </small>
+        <button
+          className="btn btn-sm btn-outline-secondary"
+          disabled={disabled}
+          onClick={() => withdrawTermsAction(pid)}
+        >
+          Close
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="d-flex flex-column gap-1">
       <small>
@@ -79,7 +104,12 @@ export function PersonalTermsPanel({
         {length !== standing.lengthSeasons && (
           <> For {seasons(length)} he&apos;d open at {formatWeeklyWage(askForLength)}.</>
         )}
-        {" "}{roundsLeft === 1 ? "Last chance: one more offer." : `He'll hear ${roundsLeft} more offers.`}
+        {" "}{roundsLeft === 1
+          ? "Last chance: one more offer."
+          : terms.offers.length === 0
+            ? `He'll hear ${roundsLeft} offers.`
+            : `He'll hear ${roundsLeft} more offers.`}
+        {" "}{LENGTH_HINT[lengthOutlook(terms.age)]}
       </small>
       <div className="d-flex gap-1 align-items-center flex-wrap">
         <div className="input-group input-group-sm w-auto">
@@ -115,7 +145,7 @@ export function PersonalTermsPanel({
           Offer terms
         </button>
         <button
-          className="btn btn-sm btn-success text-nowrap"
+          className="btn btn-sm btn-outline-success text-nowrap"
           disabled={disabled || blocked || !canCover(standing.salary)}
           onClick={() => acceptTermsAction(pid)}
         >
@@ -136,9 +166,9 @@ export function PersonalTermsPanel({
       )}
       {blocked && (
         <small className="text-danger">
-          This deal can&apos;t go through right now. He may have moved on, or your squad, budget
-          rules or league rules won&apos;t allow it. You can walk away, or sort it and come back
-          before the window shuts.
+          You can&apos;t sign him right now: your squad is full, you&apos;re under a registration
+          ban, your league&apos;s rules won&apos;t take him, or he&apos;s gone off the idea. Free a
+          squad place and try again before the window shuts, or walk away.
         </small>
       )}
       {!blocked && numeric && !canCover(salary) && (

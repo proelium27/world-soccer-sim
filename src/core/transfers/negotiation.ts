@@ -26,6 +26,8 @@ import {
 } from "../constants.js";
 import { spendPolicy, affordable } from "../finance/debt.js";
 import { appealScore } from "./clubAppeal.js";
+import type { NewsEvent } from "../newsEvents.js";
+import { SUMMER_WINDOW_CLOSE_MATCHDAY, TRANSFER_DEADLINE_MATCHDAY } from "../calendar.js";
 import {
   openingDemand, respondToTerms, validTermsLength, TERMS_SEED_SALT,
   type PersonalTerms, type TermsOffer,
@@ -527,11 +529,11 @@ function openTerms(
   const flexRoll = mulberry32(
     windowSeed(league.lid, ctx.ws.season, ctx.ws.window, ctx.player.pid, TERMS_SEED_SALT),
   )();
-  const { ask, floor } = openingDemand(ctx.player, league.season, ctx.appeal, flexRoll);
+  const demand = openingDemand(ctx.player, league.season, ctx.appeal, flexRoll);
   return {
     ...negotiation,
     status: "terms",
-    terms: { agreedFee: fee, clauses, ask, floor, offers: [], counter: null },
+    terms: { agreedFee: fee, clauses, ...demand, offers: [], counter: null },
   };
 }
 
@@ -711,14 +713,83 @@ function completePurchase(
 }
 
 /**
- * True while talks are at personal terms but the signing can't go through as
- * things stand (he's been sold or loaned elsewhere, your squad is full, an
- * embargo, league rules, he has gone off the idea). The actions no-op in that
- * state, so the page says so instead of offering buttons that do nothing.
+ * True when an agreed deal can never go through this window, whatever the user
+ * does: the selling club no longer holds him (sold, released), he's gone out on
+ * loan, or he has already moved this window. Unlike a full squad or an embargo,
+ * nothing the user can sort out brings these back before the window shuts.
  */
-export function termsSigningBlocked(league: LeagueStore, pid: number): boolean {
+function termsDealDead(league: LeagueStore, n: TransferNegotiation): boolean {
+  const seller = league.teams.find((t) => t.tid === n.sellerTid);
+  if (!seller || !seller.roster.includes(n.pid)) return true;
+  if (league.activeLoans.some((l) => l.pid === n.pid)) return true;
+  return movedThisWindow(league.transfers, n.season, n.window).has(n.pid);
+}
+
+/**
+ * Why a deal at personal terms can't be signed right now, for the page:
+ * "dead" (it never can this window, see termsDealDead), "blocked" (a gate the
+ * user may still clear: squad full, embargo, league rules, he has gone off the
+ * idea), or null when it can go through. The actions no-op in both states, so
+ * the page explains instead of offering buttons that do nothing.
+ */
+export function termsBlockReason(league: LeagueStore, pid: number): "dead" | "blocked" | null {
   const negotiation = termsNegotiation(league, pid);
-  return negotiation !== null && purchaseContext(league, pid, negotiation.sellerTid) === null;
+  if (!negotiation) return null;
+  if (termsDealDead(league, negotiation)) return "dead";
+  return purchaseContext(league, pid, negotiation.sellerTid) === null ? "blocked" : null;
+}
+
+/**
+ * Close out deals left at personal terms that can no longer complete. Run after
+ * every sim (simThrough), since that is what moves time past a deadline and
+ * runs the in-season AI market.
+ *
+ *  - The window shut before he signed: the deal lapses, and a "termsLapsed"
+ *    news item says so on the user's feed (detail = the agreed fee), so an
+ *    agreed fee never just vanishes.
+ *  - The deal is dead (termsDealDead): collapsed quietly. The move that killed
+ *    it is already in the feed as a transfer or loan.
+ *
+ * No money moved on either path, so there is nothing to unwind. Returns the
+ * same object when nothing changed.
+ */
+export function settleUnsignedTerms(league: LeagueStore): LeagueStore {
+  if (!league.negotiations.some((n) => n.status === "terms")) return league;
+  const ws = transferWindowState(league);
+  const lapsed: NewsEvent[] = [];
+  let changed = false;
+  const negotiations = league.negotiations.map((n): TransferNegotiation => {
+    if (n.status !== "terms") return n;
+    const shut = !ws.open || ws.season !== n.season || ws.window !== n.window;
+    if (shut) {
+      changed = true;
+      lapsed.push({
+        type: "termsLapsed",
+        pid: n.pid,
+        tid: league.meta.userTid,
+        season: n.season,
+        matchday: n.window === "summer" ? SUMMER_WINDOW_CLOSE_MATCHDAY : TRANSFER_DEADLINE_MATCHDAY,
+        detail: n.terms?.agreedFee ?? 0,
+      });
+      return { ...n, status: "collapsed" };
+    }
+    if (termsDealDead(league, n)) {
+      changed = true;
+      return { ...n, status: "collapsed" };
+    }
+    return n;
+  });
+  if (!changed) return league;
+  return {
+    ...league,
+    negotiations,
+    newsEvents: lapsed.length > 0 ? [...league.newsEvents, ...lapsed] : league.newsEvents,
+  };
+}
+
+/** Deals in the open window waiting on personal terms (for the pre-deadline warning). */
+export function pendingTerms(league: LeagueStore): TransferNegotiation[] {
+  return currentNegotiations(league).filter((n) => n.status === "terms");
 }
 
 /**

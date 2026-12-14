@@ -105,15 +105,17 @@ function NegotiationControls({
   const [draft, setDraft] = useState(() => String(suggested));
   const [clauses, setClauses] = useState<ProposedClause[]>([]);
 
+  // Block-level, so the result sits on its own line under the interest tag
+  // ("Open", "Keen") instead of running into it.
   if (negotiation?.status === "accepted") {
-    return <span className="text-success">Transferred</span>;
+    return <div className="text-success">Transferred</div>;
   }
   if (negotiation?.status === "collapsed") {
     // Talks that died at personal terms were the player's call (or yours), not the club's.
     if (negotiation.terms) {
-      return <span className="text-danger">No agreement on personal terms. The deal is off for this window.</span>;
+      return <div className="text-danger">No agreement on personal terms. The deal is off for this window.</div>;
     }
-    return <span className="text-danger">{talksCollapsedMessage(pid)}</span>;
+    return <div className="text-danger">{talksCollapsedMessage(pid)}</div>;
   }
   if (negotiation?.status === "terms" && negotiation.terms) {
     // Keyed by round so the wage box resets to his latest counter after each offer.

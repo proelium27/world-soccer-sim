@@ -2,7 +2,8 @@ import { describe, it, expect } from "vitest";
 import { makeLeague } from "../../helpers/league.js";
 import {
   makeTransferOffer, acceptCounterOffer, currentNegotiations, isForSale, reservationPrice,
-  offerPersonalTerms, acceptPlayerTerms, withdrawFromTerms, termsSigningBlocked,
+  offerPersonalTerms, acceptPlayerTerms, withdrawFromTerms, termsBlockReason,
+  settleUnsignedTerms, pendingTerms,
 } from "../../../src/core/transfers/negotiation.js";
 import {
   openingDemand, respondToTerms, needAt, askAt, roundSalary, offerStrength, TERMS_SEED_SALT,
@@ -113,7 +114,11 @@ describe("rounding and seeding", () => {
 });
 
 describe("respondToTerms", () => {
-  const terms = { ask: { salary: 52 * 100_000, lengthSeasons: 3 }, floor: 52 * 90_000, offers: [] };
+  // A prime-age player (symmetric length premium) on a small current wage.
+  const terms = {
+    ask: { salary: 52 * 100_000, lengthSeasons: 3 }, floor: 52 * 90_000, age: 26, minSalary: 0,
+    offers: [] as { salary: number; lengthSeasons: number }[],
+  };
 
   it("signs at or above what he needs", () => {
     expect(respondToTerms(terms, { salary: terms.floor, lengthSeasons: 3 }).kind).toBe("accepted");
@@ -124,6 +129,20 @@ describe("respondToTerms", () => {
     expect(needAt(terms, 1)).toBe(roundSalary(terms.floor * (1 + 2 * TERMS_LENGTH_PREMIUM)));
     expect(askAt(terms, 4)).toBeGreaterThan(terms.ask.salary);
     expect(respondToTerms(terms, { salary: terms.floor, lengthSeasons: 1 }).kind).not.toBe("accepted");
+  });
+
+  it("values length by age: a veteran takes less for longer, a young player wants more", () => {
+    const veteran = { ...terms, age: 31, ask: { ...terms.ask, lengthSeasons: 2 } };
+    expect(needAt(veteran, 4)).toBeLessThan(needAt(veteran, 2));
+    expect(needAt(veteran, 1)).toBeGreaterThan(needAt(veteran, 2));
+    expect(askAt(veteran, 4)).toBeLessThan(veteran.ask.salary);
+    // ...but security never takes him below his current pay.
+    const paid = { ...veteran, minSalary: veteran.floor };
+    expect(needAt(paid, 4)).toBe(veteran.floor);
+    const young = { ...terms, age: 21 };
+    expect(needAt(young, 4) - needAt(young, 3)).toBeGreaterThan(needAt(young, 2) - needAt(young, 3));
+    expect(needAt(young, 4)).toBeGreaterThan(needAt(terms, 4));
+    expect(needAt(young, 2)).toBeLessThan(needAt(terms, 2));
   });
 
   it("offerStrength orders offers exactly as he judges improvement", () => {
@@ -251,15 +270,23 @@ describe("the personal-terms stage", () => {
       .not.toBe(tight);
   });
 
-  it("re-checks that the seller still has him, and says the signing is blocked", () => {
+  it("re-checks that the seller still has him, and calls the deal dead when he's gone", () => {
     const { league, pid, sellerTid } = atTerms();
-    expect(termsSigningBlocked(league, pid)).toBe(false);
+    expect(termsBlockReason(league, pid)).toBeNull();
     const gone: LeagueStore = {
       ...league,
       teams: league.teams.map((t) => (t.tid === sellerTid ? { ...t, roster: t.roster.filter((p) => p !== pid) } : t)),
     };
     expect(acceptPlayerTerms(gone, pid)).toBe(gone);
-    expect(termsSigningBlocked(gone, pid)).toBe(true);
+    expect(termsBlockReason(gone, pid)).toBe("dead");
+    // A full squad is a block you can clear, not a dead deal.
+    const full: LeagueStore = {
+      ...league,
+      teams: league.teams.map((t) => (t.tid === 0
+        ? { ...t, roster: [...t.roster, ...Array.from({ length: 40 }, (_, i) => 900_000 + i)] }
+        : t)),
+    };
+    expect(termsBlockReason(full, pid)).toBe("blocked");
   });
 
   it("add-ons agreed with the club attach only when he signs", () => {
@@ -286,5 +313,30 @@ describe("the personal-terms stage", () => {
     const { league, pid, terms } = atTerms();
     expect(offerPersonalTerms(league, pid, terms.ask.salary, 0)).toBe(league);
     expect(offerPersonalTerms(league, pid, terms.ask.salary, 5)).toBe(league);
+  });
+
+  it("a deal left at terms lapses when the window shuts, with a news item", () => {
+    const { league, base, pid, terms } = atTerms();
+    expect(pendingTerms(league).map((n) => n.pid)).toEqual([pid]);
+    expect(settleUnsignedTerms(league)).toBe(league);
+    const closed: LeagueStore = { ...league, schedule: league.schedule.filter((g) => g.matchday > 22) };
+    const settled = settleUnsignedTerms(closed);
+    expect(settled.negotiations.find((n) => n.pid === pid)!.status).toBe("collapsed");
+    expect(settled.newsEvents.at(-1)).toMatchObject({
+      type: "termsLapsed", pid, tid: 0, detail: terms.agreedFee, matchday: 22,
+    });
+    expect(settled.newsEvents).toHaveLength(base.newsEvents.length + 1);
+    expect(settled.teams).toBe(base.teams);
+  });
+
+  it("a deal killed by another move is closed quietly", () => {
+    const { league, base, pid, sellerTid } = atTerms();
+    const gone: LeagueStore = {
+      ...league,
+      teams: league.teams.map((t) => (t.tid === sellerTid ? { ...t, roster: t.roster.filter((p) => p !== pid) } : t)),
+    };
+    const settled = settleUnsignedTerms(gone);
+    expect(settled.negotiations.find((n) => n.pid === pid)!.status).toBe("collapsed");
+    expect(settled.newsEvents).toHaveLength(base.newsEvents.length);
   });
 });

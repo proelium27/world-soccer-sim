@@ -2551,13 +2551,18 @@ export function Manual() {
             who's only lukewarm asks for more. Offer him a weekly wage and a contract of 1 to 4
             seasons. He signs if it's enough, counters if it's close, and gets a little easier to
             please each round, but he only hears three offers, and a lowball or an offer that
-            doesn't improve on your last ends things on the spot. Going off the length he wants
-            costs you a little more each season you're off by. Like the club's price, his real
+            doesn't improve on your last ends things on the spot. Length matters to him, and how
+            depends on his age: a young player backs himself, so tying him down for longer than he
+            wants costs extra; a veteran of 30 or more wants security and will take a little less
+            for a longer deal (never less than he earns now); everyone else wants a bit more for
+            any length other than his own. Like the club's price, his real
             bottom line is fixed for the whole window, so there's no rerolling it. When he signs,
             the fee leaves your budget, his new contract starts, and he joins your squad. In-season
             you also pay his wages for this season up front, at his new wage. If he walks, or you do,
             the whole deal is off for the rest of the window and no money changes hands. Same if
-            the window shuts before you agree. Free agents and contract extensions don't work this
+            the window shuts before you agree: the Dashboard warns you while a deal is waiting on
+            terms, and if it lapses anyway the News Feed says so. If he joins someone else in the
+            meantime, the deal is simply off. Free agents and contract extensions don't work this
             way: they still sign at the standard terms with one click.
           </p>
           <p>

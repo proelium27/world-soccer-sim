@@ -2755,13 +2755,29 @@ export const TERMS_APPEAL_SCORE_MIN = -0.3;
 export const TERMS_APPEAL_SCORE_MAX = 0.5;
 /**
  * How far below his ask he'll really go: a hidden fraction rolled once per
- * window (windowSeed salt 3), so probing can't reroll it. Never below his
+ * window (windowSeed salt TERMS_SEED_SALT, 11), so probing can't reroll it. Never below his
  * current salary.
  */
 export const TERMS_FLEX_MIN = 0.05;
 export const TERMS_FLEX_MAX = 0.15;
-/** Each season a contract runs off his preferred length raises what he needs by this much. */
+/**
+ * Contract length against his preferred one (the age default), per season off
+ * it, and it depends on where he is in his career:
+ *  - a prime-age player (between the two ages below) wants TERMS_LENGTH_PREMIUM
+ *    more either way;
+ *  - a young player (TERMS_YOUNG_AGE or under) backs himself, so locking him in
+ *    longer costs TERMS_YOUNG_LONG_PREMIUM a season and a shorter deal only
+ *    TERMS_YOUNG_SHORT_PREMIUM;
+ *  - a veteran (TERMS_VETERAN_AGE or over) wants security, so he takes
+ *    TERMS_VETERAN_LONG_DISCOUNT a season LESS for a longer deal (never below
+ *    his current pay) and TERMS_LENGTH_PREMIUM more for a shorter one.
+ */
 export const TERMS_LENGTH_PREMIUM = 0.05;
+export const TERMS_YOUNG_AGE = 23;
+export const TERMS_VETERAN_AGE = 30;
+export const TERMS_YOUNG_LONG_PREMIUM = 0.08;
+export const TERMS_YOUNG_SHORT_PREMIUM = 0.03;
+export const TERMS_VETERAN_LONG_DISCOUNT = 0.03;
 /** A wage below this fraction of what he needs ends talks outright. */
 export const TERMS_LOWBALL_FACTOR = 0.8;
 /** He walks after this many wage offers without agreement. */
