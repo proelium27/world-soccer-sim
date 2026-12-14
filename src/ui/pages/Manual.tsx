@@ -1587,8 +1587,9 @@ export function Manual() {
             develop or anyone retires, so a legend on his way out gets one last go. If you're in
             it, your club plays with the lineup and tactics you've set, and you can change them on
             the Roster page between rounds. Your dashboard offers it one round at a time (three
-            group matchdays and four knockout rounds), or all at once, and you can skip it and
-            it'll be played on your way into the offseason. Everything is on the{" "}
+            group matchdays and four knockout rounds), or all at once with{" "}
+            <strong>Play the rest of it</strong>, which is the one click past it if you'd rather
+            not watch. The internationals come after it. Everything is on the{" "}
             <strong>Club World Cup</strong> page: the groups, the bracket, who qualified and how,
             the top scorers and the roll of honour. A win goes in your club's trophy cabinet on{" "}
             <strong>Club History</strong> and on the winning players' profiles.

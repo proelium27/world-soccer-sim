@@ -33,6 +33,7 @@ export function ClubWorldCupStageCard({
           ? <>It&apos;s a {CLUB_WORLD_CUP_NAME} summer. The best 32 clubs in Europe and the Americas are drawn into eight groups. </>
           : <>The {CLUB_WORLD_CUP_NAME} is under way. </>}
         {userIn && <><strong>You&apos;re in it</strong>, playing with the lineup and tactics you have set. </>}
+        {!spectator && !userIn && <>Your club didn&apos;t make it this time. </>}
         Follow it on the <Link to="/club-world-cup">{CLUB_WORLD_CUP_NAME}</Link> page.
       </p>
       <div className="d-flex flex-wrap gap-2">

@@ -75,15 +75,6 @@ export function ContinentalFormats() {
 
   return (
     <div>
-      <p className="small text-secondary">
-        Change how the club continental competitions are played. A change starts with next
-        season&apos;s draw, so anything already under way finishes the way it started. Prize money is
-        paid for the stages each format plays. Everything but the size leaves qualifying alone:
-        change the size and each league sends more or fewer clubs to match.
-      </p>
-      {competitions.length === 0 && (
-        <p className="text-muted">This world doesn&apos;t have enough top-flight leagues for a continental competition.</p>
-      )}
       <div className="card mb-3">
         <div className="card-body">
           <div className="form-check form-switch mb-1">
@@ -105,6 +96,15 @@ export function ContinentalFormats() {
           </p>
         </div>
       </div>
+      <p className="small text-secondary">
+        Change how the club continental competitions are played. A change starts with next
+        season&apos;s draw, so anything already under way finishes the way it started. Prize money is
+        paid for the stages each format plays. Everything but the size leaves qualifying alone:
+        change the size and each league sends more or fewer clubs to match.
+      </p>
+      {competitions.length === 0 && (
+        <p className="text-muted">This world doesn&apos;t have enough top-flight leagues for a continental competition.</p>
+      )}
       {competitions.map((id) => (
         <CompetitionFormat
           key={id}

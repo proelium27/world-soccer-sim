@@ -214,11 +214,13 @@ export function ClubWorldCupPage() {
             return (
               <div className="col-12 col-md-6" key={gi}>
                 <div className="small fw-semibold mb-1">{cwcGroupName(gi)}</div>
-                <table className="table table-sm cup-lp-table mb-1">
+                <table className="table table-sm cup-lp-table cwc-fixed-table mb-1">
                   <thead>
                     <tr>
                       <th>Club</th>
-                      <th className="text-end">P</th><th className="text-end">GD</th><th className="text-end">Pts</th>
+                      <th className="text-end cwc-num-col">P</th>
+                      <th className="text-end cwc-num-col">GD</th>
+                      <th className="text-end cwc-num-col">Pts</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -280,17 +282,28 @@ export function ClubWorldCupPage() {
         <div className="col-12 col-xl-7">
           <h5>Who qualified</h5>
           <div className="table-responsive">
-            <table className="table table-sm">
+            <table className="table table-sm cwc-fixed-table">
               <thead>
-                <tr><th className="text-end">Seed</th><th>Club</th><th>Country</th><th>How</th><th>Finish</th></tr>
+                <tr>
+                  <th className="text-end cwc-num-col">Seed</th>
+                  <th className="cwc-club-col">Club</th>
+                  {/* On a phone, Country goes and How moves under the club's name,
+                      so the name keeps enough width to read. */}
+                  <th className="d-none d-md-table-cell cwc-country-col">Country</th>
+                  <th className="d-none d-md-table-cell">How</th>
+                  <th className="cwc-finish-col">Finish</th>
+                </tr>
               </thead>
               <tbody>
                 {cwc.entrants.map((e) => (
                   <tr key={e.tid} className={e.tid === userTid ? "team-highlight" : undefined}>
                     <td className="text-end stat-num">{e.seed}</td>
-                    <td>{teamCell(e.tid, cwc.championTid === e.tid)}</td>
-                    <td className="small">{e.country}</td>
-                    <td className="small text-muted">{routeLabel(e)}</td>
+                    <td>
+                      {teamCell(e.tid, cwc.championTid === e.tid)}
+                      <div className="small text-muted d-md-none">{routeLabel(e)}</div>
+                    </td>
+                    <td className="small d-none d-md-table-cell">{e.country}</td>
+                    <td className="small text-muted d-none d-md-table-cell">{routeLabel(e)}</td>
                     <td className="small">{finishOf(cwc, e.tid)}</td>
                   </tr>
                 ))}

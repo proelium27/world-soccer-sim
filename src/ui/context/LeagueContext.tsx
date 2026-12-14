@@ -363,7 +363,12 @@ export function LeagueProvider({ children }: { children: ReactNode }) {
     // them. Here because every committed league passes through here; it is a
     // no-op for anything that was not the league just saved, so it cannot drop
     // a timeline that is only in memory (see elideWrittenDetail).
-    const l = given && elideWrittenDetail(given);
+    // A save that was already in a Club World Cup summer when it was written
+    // (an older build, or the God Mode switch turned on after the season
+    // ended) has no edition drawn yet. Draw it here, on the full league, so
+    // the offseason card offers it rather than the advance playing it
+    // silently. A no-op for every other league; the next save persists it.
+    const l = given && elideWrittenDetail(ensureClubWorldCupDrawn(given));
     leagueRef.current = l;
     // Every league — loaded, created, imported, or switched away from — passes
     // through here, which is why the season→year display offset is set here
@@ -1107,7 +1112,9 @@ export function LeagueProvider({ children }: { children: ReactNode }) {
   }), [mutate]);
 
   const godModeSetClubWorldCupEnabledAction = useCallback(
-    (on: boolean) => mutate((l) => ({ ...l, clubWorldCupEnabled: on })),
+    // Drawn straight away when switched on mid-summer, for the same reason as
+    // in commitLeague; switching off never cancels an edition already drawn.
+    (on: boolean) => mutate((l) => ensureClubWorldCupDrawn({ ...l, clubWorldCupEnabled: on })),
     [mutate],
   );
 
