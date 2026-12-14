@@ -125,6 +125,8 @@ function subjectResolver(
           pos: n.pos,
           ovr: undefined,
           tid: undefined,
+          // The name table keeps a real birth season; a farewell row doesn't.
+          born: named.get(pid)?.born,
           player: undefined,
           linkable: false,
         };

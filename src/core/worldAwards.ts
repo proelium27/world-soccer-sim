@@ -615,6 +615,20 @@ export function goldenBoyEligible(player: { born: number }, season: number): boo
   return season - player.born <= GOLDEN_BOY_MAX_AGE;
 }
 
+/**
+ * The Golden Boy's appearance bar: the usual one, unless no under-21 in the
+ * world reaches it (a God Mode bar raised past what youngsters play), in which
+ * case half the games of the busiest youngster. NOT the Ballon d'Or's "everyone
+ * who played" fallback: nothing in `potyScore` scales with games played, so
+ * over a pool this small that fallback hands a world award to a one-game cameo
+ * with a big match rating.
+ */
+function goldenBoyBar(young: Entry[], minAppearances: number): number {
+  let most = 0;
+  for (const e of young) most = Math.max(most, e.stats.appearances);
+  return most >= minAppearances ? minAppearances : Math.ceil(most / 2);
+}
+
 function pickWorldTeam(
   entries: Entry[],
   parts: Map<number, WorldAwardEntry>,
@@ -734,7 +748,7 @@ export function computeWorldAwards(
   const young = entries.filter((e) => goldenBoyEligible(e.player, season));
   const world: WorldAwards = {
     ...honours,
-    goldenBoy: rankPlayerOfYear(young, worldScoring, formula.minAppearances, GOLDEN_BOY_SHORTLIST),
+    goldenBoy: rankPlayerOfYear(young, worldScoring, goldenBoyBar(young, formula.minAppearances), GOLDEN_BOY_SHORTLIST),
   };
 
   // The Americas' own: its leagues alone, measured against each other, so the

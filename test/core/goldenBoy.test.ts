@@ -97,6 +97,12 @@ describe("Golden Boy", () => {
     expect(computeWorldAwards([short, regular, vet], SEASON, ctx()).goldenBoy![0].pid).toBe(2);
     // Nobody under 21 has the games: the best of the youngsters who played wins it.
     expect(computeWorldAwards([short, vet], SEASON, ctx()).goldenBoy![0].pid).toBe(1);
+    // ...but the bar only drops to half the busiest youngster's games, so a
+    // one-game cameo with a huge rating can't beat a near-regular.
+    const cameo = player({ pid: 4, age: 18, goals: 2, avgRating: 9.5, appearances: 1 });
+    const busy = player({ pid: 5, age: 19, goals: 4, avgRating: 6.9, appearances: AWARD_MIN_APPEARANCES - 4 });
+    const pool = computeWorldAwards([cameo, busy, vet], SEASON, ctx()).goldenBoy!;
+    expect(pool.map((e) => e.pid)).toEqual([5]);
   });
 
   it("keeps a shortlist of GOLDEN_BOY_SHORTLIST, and is empty when there are no under-21s", () => {

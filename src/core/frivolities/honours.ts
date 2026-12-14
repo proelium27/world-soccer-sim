@@ -21,7 +21,8 @@ export const AWARD_CAREER_LIMIT = 50;
  *
  * Only awards given to *one player for one season* — league titles and cups are
  * team trophies and live on the GOAT and Trophy Cabinet boards instead. `total`
- * is the sum of the other five, which is the default ordering.
+ * is the sum of every individual key (the Golden Boy included, though
+ * the GOAT score leaves it out), which is the default ordering.
  */
 export const AWARD_KEYS = [
   "total", "ballonDOr", "worldXI", "goalkeeperOfYear", "defenderOfYear", "goldenBoy",

@@ -2313,8 +2313,8 @@ export function Manual() {
             a player listed at 20 all year is still eligible). It's the Ballon d'Or exactly, just run
             over the under-21s: match rating, overall, goals and assists on one worldwide scale,
             with cup runs, trophies and your summer with your country on top, and the same 19 league
-            games needed to qualify. If no youngster in the world plays that many, the best of the
-            ones who did play wins it. A teenager at a club in the Americas is discounted the same
+            games needed to qualify. If no youngster in the world plays that many, the bar drops to
+            half the games of whoever played the most, so a one-game cameo never wins it. A teenager at a club in the Americas is discounted the same
             way he would be for the Ballon d'Or, and there's no Americas version of this one.
           </p>
           <p>
@@ -2323,7 +2323,8 @@ export function Manual() {
             in his club's history, on the Frivolities award boards and in the News Feed, but it
             doesn't count towards the GOAT ranking, since the career it announces earns its own
             points there. Like the other awards, seasons you finished before this update don't
-            have one.
+            have one, unless your save is old enough that it never had world awards at all, in
+            which case it rebuilds them all, this one included, the first time you load it.
           </p>
           <p>
             <strong>The Americas and the world awards.</strong> The world awards are really about

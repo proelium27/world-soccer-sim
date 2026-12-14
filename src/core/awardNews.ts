@@ -135,7 +135,7 @@ export function seasonAwardNews(entry: SeasonHistoryEntry | null | undefined): A
  * How far an honour travels, on the same terms as `newsEventScope`.
  *
  * The worldwide awards are world news by definition — one Ballon d'Or winner, one
- * World XI, one Goalkeeper and one Defender of the Year, one Golden Boy for all 320 clubs.
+ * World XI, one Goalkeeper and one Defender of the Year, one Golden Boy for every club in the world.
  * Everything a single competition hands out is news inside that competition, and
  * so is a Ballon d'Or placing behind the winner: sixteen leagues' Players of the
  * Season would otherwise be sixteen times the honours a reader has any stake in.
