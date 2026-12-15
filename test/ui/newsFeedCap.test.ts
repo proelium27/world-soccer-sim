@@ -89,3 +89,13 @@ describe("News Feed season cap", () => {
     expect(hidden).toBe(1);
   });
 });
+
+describe("season honours survive the cap", () => {
+  it("keeps every award row of a busy season, in timeline order, however late it sits", () => {
+    const others = Array.from({ length: NEWS_FEED_SEASON_LIMIT + 40 }, (_, i) => item(i, false));
+    const award = { kind: "award", data: { kind: "goldenBoy", pid: 7777 } } as unknown as FeedItem;
+    const { rows } = capSeason([...others, award], involvesUser);
+    expect(rows).toHaveLength(NEWS_FEED_SEASON_LIMIT);
+    expect(rows[rows.length - 1]).toBe(award);
+  });
+});
