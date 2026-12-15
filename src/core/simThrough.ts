@@ -734,7 +734,7 @@ export function simThrough(
     }).manager
     : league.manager;
 
-  return {
+  const out: LeagueStore = {
     ...league,
     teams: currentTeams,
     players: currentPlayers,
@@ -757,4 +757,10 @@ export function simThrough(
     titlePlayoffs,
     superCups,
   };
+  // The Club World Cup is NOT drawn here, although this is the moment its
+  // summer begins: in the game this runs in the worker, which never sees the
+  // archived cups its qualification reads (useSimWorker detaches them). The
+  // main thread draws it on the full league instead (useSimWorker), and
+  // headless callers get it from simOffseason, which has the archives.
+  return out;
 }

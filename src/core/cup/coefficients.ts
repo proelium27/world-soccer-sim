@@ -96,15 +96,30 @@ function scoreCup(
   points: Map<string, number>,
   entries: Map<string, number>,
 ): void {
+  scoreCupBy(cup, (tid) => countryOf.get(tid), points, entries);
+}
+
+/**
+ * The same scoring, credited to whatever `keyOf` maps a club to: its country
+ * for the association coefficient above, or the club itself for the Club World
+ * Cup's club ranking (see clubWorldCup/qualification.ts). One implementation,
+ * so the two rankings can never disagree about what a result is worth.
+ */
+export function scoreCupBy<K>(
+  cup: CupState,
+  keyOf: (tid: number) => K | undefined,
+  points: Map<K, number>,
+  entries: Map<K, number>,
+): void {
   const add = (tid: number, n: number): void => {
-    const country = countryOf.get(tid);
-    if (country === undefined) return;
-    points.set(country, (points.get(country) ?? 0) + n);
+    const key = keyOf(tid);
+    if (key === undefined) return;
+    points.set(key, (points.get(key) ?? 0) + n);
   };
 
   for (const tid of cup.leaguePhase?.teams ?? []) {
-    const country = countryOf.get(tid);
-    if (country !== undefined) entries.set(country, (entries.get(country) ?? 0) + 1);
+    const key = keyOf(tid);
+    if (key !== undefined) entries.set(key, (entries.get(key) ?? 0) + 1);
   }
 
   for (const m of cup.leaguePhase?.matches ?? []) {

@@ -63,6 +63,7 @@ export function RetiredPlayerProfile({
     shieldHistory: league.shieldHistory,
     americasCupHistory: league.americasCupHistory,
     domesticCupHistory: league.domesticCupHistory,
+    clubWorldCups: [...(league.clubWorldCupHistory ?? []), ...(league.clubWorldCup ? [league.clubWorldCup] : [])],
   });
 
   const transfers = league.transfers

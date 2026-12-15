@@ -115,6 +115,12 @@ export interface ClubHistory {
    * there is no per-season row for it to hang from.
    */
   superCupTitles: number[];
+  /**
+   * Seasons (whose summer hosted it) the club won the Club World Cup, newest
+   * first. Read off the competition's own records, live and archived, for the
+   * same reason as the super cups: it belongs to no season's table.
+   */
+  clubWorldCupTitles: number[];
   playerOfSeason: ClubIndividualHonour[];
   goldenBoots: ClubIndividualHonour[];
   teamOfSeasonSelections: ClubIndividualHonour[];
@@ -228,6 +234,13 @@ export function computeClubHistory(league: LeagueStore, tid: number): ClubHistor
   ]
     .filter((sc) => superCupChampion(sc) === tid)
     .map((sc) => sc.season)
+    .sort((a, b) => b - a);
+  const clubWorldCupTitles = [
+    ...(league.clubWorldCupHistory ?? []),
+    ...(league.clubWorldCup ? [league.clubWorldCup] : []),
+  ]
+    .filter((c) => c.championTid === tid)
+    .map((c) => c.season)
     .sort((a, b) => b - a);
 
   const records: ClubSeasonRecord[] = ordered.map((entry, i) => {
@@ -406,6 +419,7 @@ export function computeClubHistory(league: LeagueStore, tid: number): ClubHistor
       .filter((r) => r.americasRun?.isRunnerUp)
       .map((r) => r.season),
     superCupTitles,
+    clubWorldCupTitles,
     domesticCupTitles: newest
       .filter((r) => r.domesticCupRun?.isChampion)
       .map((r) => r.season),

@@ -4363,3 +4363,42 @@ body.nav-drawer-open {
   position: sticky;
   left: 0.4rem;
 }
+
+/* Club World Cup tables: fixed layout so a long club name truncates rather than
+   pushing the number columns off a phone screen, and every group table comes
+   out the same width. */
+.cwc-fixed-table {
+  width: 100%;
+  table-layout: fixed;
+}
+.cwc-fixed-table td:first-child,
+.cwc-fixed-table td:nth-child(2) {
+  overflow: hidden;
+}
+.cwc-fixed-table .cup-team {
+  display: flex;
+  max-width: 100%;
+}
+.cwc-num-col {
+  width: 3rem;
+}
+.cwc-finish-col {
+  width: 6.5rem;
+}
+/* The phone rule above turns every .table into a scrolling block, which
+   switches fixed layout off. These tables fit by truncating instead. */
+.main-content .table.cwc-fixed-table {
+  display: table;
+  overflow: visible;
+}
+.cwc-fixed-table .cup-team > :first-child {
+  flex: 0 0 auto;
+}
+@media (min-width: 768px) {
+  .cwc-club-col {
+    width: 36%;
+  }
+  .cwc-country-col {
+    width: 7rem;
+  }
+}

@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+import { ensureClubWorldCupDrawn } from "../core/clubWorldCup/clubWorldCup.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { LeagueStore } from "../core/leagueState.js";
 import type { PlayedMatch } from "../core/standings.js";
@@ -104,6 +105,11 @@ export function useSimWorker() {
             e.data.type === "offseasonResult" ? e.data.culledPids ?? [] : [],
           );
           if (pending.news) league = reattachNews(league, pending.news, culled);
+          // A Club World Cup summer is drawn here, on the main thread, the
+          // moment a result lands in the offseason: its qualification reads four
+          // seasons of archived cups, which `detachNews` kept out of the worker.
+          // A no-op in every other summer and once it is drawn.
+          if (league.phase === "offseason") league = ensureClubWorldCupDrawn(league);
           if (pending.transfers) {
             league = reattachTransfers(league, pending.transfers, culled);
           }
@@ -179,6 +185,12 @@ export function useSimWorker() {
           return;
         }
         setSimming(true);
+        // Same reason as on the way back: anything posted from the offseason
+        // (the advance, above all) carries a drawn Club World Cup, so the
+        // worker's simOffseason never has to draw one without the archives.
+        if (command.league.phase === "offseason") {
+          command = { ...command, league: ensureClubWorldCupDrawn(command.league) };
+        }
         // Hold back everything the worker will not read rather than
         // structured-cloning it out and straight back again — that round trip
         // is what runs a save out of memory on mobile. See core/simArchive.ts.

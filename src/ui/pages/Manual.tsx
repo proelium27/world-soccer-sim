@@ -25,6 +25,7 @@ const SECTIONS: [id: string, title: string][] = [
   ["americas-cup", "The Americas Cup"],
   ["domestic-cup", "The Domestic Cup"],
   ["champions-cups", "The Champions Cups"],
+  ["club-world-cup", "The Club World Cup"],
   ["title-playoffs", "Title Playoffs"],
   ["international", "International Football"],
   ["players", "Players: Ratings, OVR & Potential"],
@@ -1550,6 +1551,56 @@ export function Manual() {
             There's nothing to contest in season one, since nobody has won anything yet, so your
             first champions cups are at the start of season two. Older saves pick them up at their
             next offseason the same way.
+          </p>
+        </Section>
+
+        <Section id="club-world-cup" title="The Club World Cup">
+          <p>
+            Every four years the best clubs in the world meet in the <strong>Club World Cup</strong>.
+            It's played in the summer break, after the title and promotion playoffs and before the
+            internationals, one summer after the confederation cups and one before the World Cup.
+            The first one comes after your third season.
+          </p>
+          <p>
+            There are <strong>32 places</strong>: 20 for Europe and 12 for the Americas. On each
+            side, every club that won the <a href="#cup">Continental Cup</a> (or the{" "}
+            <a href="#americas-cup">Americas Cup</a>) in the last four seasons is in. The rest of the
+            places go on a <strong>club ranking</strong> built from those same competitions over the
+            same four seasons, scored the way the country coefficient scores a result. The Shield
+            doesn't count. No country gets more than <strong>3</strong> clubs, unless more of its
+            clubs won their continent than that. Early in a save, when there isn't enough ranking
+            to go round, the last places go to the strongest squads. If your world only has one
+            continent, it gets all 32 places, and if it has fewer than 32 top-flight clubs there's
+            no Club World Cup at all.
+          </p>
+          <p>
+            It's <strong>eight groups of four</strong>, drawn from four pots by squad strength, with
+            clubs from the same country kept apart and no more than three European clubs in a group.
+            Everyone plays each other once and the top two go through to a{" "}
+            <strong>Round of 16</strong>, then quarter-finals, semi-finals and the final. Two clubs
+            from the same group can only meet again in the final. Every game is at a{" "}
+            <strong>neutral ground</strong>, so there's no home advantage, and a level knockout game
+            goes to extra time and then penalties.
+          </p>
+          <p>
+            It's played by the squads that finished the season, before contracts run out, players
+            develop or anyone retires, so a legend on his way out gets one last go. If you're in
+            it, your club plays with the lineup and tactics you've set, and you can change them on
+            the Roster page between rounds. Your dashboard offers it one round at a time (three
+            group matchdays and four knockout rounds), or all at once with{" "}
+            <strong>Play the rest of it</strong>, which is the one click past it if you'd rather
+            not watch. The internationals come after it. Everything is on the{" "}
+            <strong>Club World Cup</strong> page: the groups, the bracket, who qualified and how,
+            the top scorers and the roll of honour. A win goes in your club's trophy cabinet on{" "}
+            <strong>Club History</strong> and on the winning players' profiles.
+          </p>
+          <p className="text-muted small">
+            Like the champions cups, it <strong>pays no prize money</strong>, and nothing that
+            happens there follows anyone home: injuries and cards stay at the tournament, it
+            doesn't help anyone's reputation, and it doesn't count toward the world awards or the
+            all-time boards. I've got a test that plays a summer with the Club World Cup and one
+            without and checks the world comes out identical. You can switch it off in{" "}
+            <a href="#godmode">God Mode</a>, on the Cup Formats tab.
           </p>
         </Section>
 
@@ -3529,6 +3580,7 @@ export function Manual() {
                 <li>Nobody loses their passport or their contract when the rules change. A club over a new foreign-player cap just can&apos;t sign anyone else it counts until it&apos;s back under.</li>
               </ul>
               The panel sums up what the rollover will do before you save. <em>Keep this season&apos;s setup</em> cancels what you&apos;ve saved for a league. The changes stay in force if you switch God Mode off.</li>
+            <li><strong>Switch the Club World Cup off.</strong> The Cup Formats tab has a switch for it. Off stops the next one being drawn; one that has already been drawn still gets played. It pays nothing and carries nothing over, so this changes no other result in your world.</li>
             <li><strong>Change how the continental competitions are played.</strong> The God Mode page has a Cup Formats tab with a card for each club competition your world plays: the Continental Cup, the Continental Shield and the Americas Cup, each set on its own. Pick a style (<em>Groups and a Round of 16</em> is the old Champions League, <em>Long league phase</em> is eight games each and a Round of 16 like today's, <em>Straight knockout</em> skips the group games, <em>One-off ties</em> drops the second legs), or open <em>Fine-tune</em> and set it yourself: how it opens (one league phase, groups of four, or straight into the knockout), 4, 6 or 8 league-phase games, where the knockout starts (semi-finals, quarter-finals or a Round of 16), whether there's a playoff round, and one or two legs, whether away goals break a level tie, and how many clubs are in it. The final is always one match. With away goals on, a two-legged tie that finishes level on aggregate goes to whoever scored more away from home rather than to extra time. If it's still level after extra time, goals scored in extra time by the side playing away count too, so a late one there can send them through. The size setting changes who qualifies, which is the one setting here that does: ask for a bigger competition and every league sends more of its table, ask for a smaller one and it's the best clubs only. The stronger leagues keep sending more than the weaker ones either way, and the competition below shifts down the tables to make room, so making the Cup bigger has the Shield taking clubs from further down. If the leagues can't fill the size you asked for, it plays at the biggest size they can, and the page tells you. Under the styles, a line says in plain words what the competition will look like next season. Groups send the top two through, plus the best third-placed sides when the numbers need topping up, and a group's two qualifiers can't meet each other straight away. A straight knockout gives the top seeds a bye when the field is bigger than the bracket. A change starts with next season's draw, so anything already under way finishes the way it started. Apart from the size, the same clubs qualify whatever you pick, and prize money is paid for the stages each format actually plays: a Round of 16 win is worth half a quarter-final win, and a straight knockout pays the entry fee on the first tie. The fixtures stay off the domestic cup matchdays. Like the award formulas, the setting stays in force if you switch God Mode off, and the competition's page says so.</li>
             <li><strong>See true potential.</strong> The scouting fog lifts while God Mode is on, so every player's exact potential shows everywhere, not an estimate.</li>
           </ul>

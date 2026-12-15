@@ -783,6 +783,10 @@ function migrateFields(league: LeagueStore): LeagueStore {
     // stays null forever there, which is exactly right.
     americasCup: anyVersion.americasCup ?? null,
     americasCupHistory: (anyVersion.americasCupHistory ?? []).map((c) => archiveCup(c)),
+    // The Club World Cup (2026-12). Never backfilled: a summer played before it
+    // existed held none, so absent is the truth rather than a gap.
+    clubWorldCup: anyVersion.clubWorldCup ?? null,
+    clubWorldCupHistory: anyVersion.clubWorldCupHistory ?? [],
     // Pre-domestic-cup saves start with none rather than having one drawn
     // mid-season: a cup drawn in, say, February would have to cram its rounds
     // into the matchdays that are left, and half of them are already gone. The
