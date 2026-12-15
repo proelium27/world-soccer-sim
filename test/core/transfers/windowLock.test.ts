@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { makeLeague } from "../../helpers/league.js";
 import {
-  movedThisWindow, makeTransferOffer, acceptCounterOffer, isForSale,
+  movedThisWindow, makeTransferOffer, acceptCounterOffer, acceptPlayerTerms, isForSale,
   reservationPrice, FREE_AGENT_TID, type CompletedTransfer,
 } from "../../../src/core/transfers/negotiation.js";
 import {
@@ -112,7 +112,7 @@ describe("the user cannot buy a player who has already moved this window", () =>
     );
 
     // Control: the same offer succeeds when he has not moved.
-    const bought = makeTransferOffer(league, pid, price);
+    const bought = acceptPlayerTerms(makeTransferOffer(league, pid, price), pid);
     expect(bought.teams.find((t) => t.tid === 0)!.roster).toContain(pid);
 
     // With a move already logged this window, the identical offer does nothing.
@@ -144,7 +144,7 @@ describe("the user cannot buy a player who has already moved this window", () =>
     };
     assertNoOp(settled, acceptCounterOffer(settled, pid), pid);
     // Control: without the record the same counter is accepted.
-    expect(acceptCounterOffer(talking, pid).teams.find((t) => t.tid === 0)!.roster).toContain(pid);
+    expect(acceptPlayerTerms(acceptCounterOffer(talking, pid), pid).teams.find((t) => t.tid === 0)!.roster).toContain(pid);
   });
 
   it("the search says why rather than silently refusing the offer", () => {

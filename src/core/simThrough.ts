@@ -25,6 +25,7 @@ import { hashInts, mulberry32 } from "../engine/rng.js";
 import type { StoredTeam } from "./teams/clubs.js";
 import { assignAIFormations } from "./teams/clubs.js";
 import { playerGoalTotals, detectMatchdayNewsEvents } from "./newsEvents.js";
+import { settleUnsignedTerms } from "./transfers/negotiation.js";
 import type { NewsEvent } from "./newsEvents.js";
 import { computePowerRankingSnapshot } from "./teams/powerRanking.js";
 import type { PowerRankingSnapshot } from "./teams/powerRanking.js";
@@ -734,7 +735,10 @@ export function simThrough(
     }).manager
     : league.manager;
 
-  return {
+  // A deal still at personal terms when the deadline passes lapses, with a
+  // news item, and one the in-season market has killed is closed out
+  // (settleUnsignedTerms). User-only state, no rng.
+  return settleUnsignedTerms({
     ...league,
     teams: currentTeams,
     players: currentPlayers,
@@ -756,5 +760,5 @@ export function simThrough(
     promotionPlayoffs,
     titlePlayoffs,
     superCups,
-  };
+  });
 }

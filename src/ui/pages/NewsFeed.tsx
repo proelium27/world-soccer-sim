@@ -28,6 +28,7 @@ const EVENT_LABEL: Record<NewsEventType, string> = {
   goalMilestoneSeason: "Season milestone",
   goalMilestoneCareer: "Career milestone",
   positionChange: "Position change",
+  termsLapsed: "Deal lapsed",
 };
 
 const AWARD_LABEL: Record<AwardNews["kind"], string> = {
@@ -106,6 +107,8 @@ function eventDetail(e: NewsEvent): string {
       const { from, to } = unpackPositionChange(e.detail);
       return `now plays at ${to}, after coming through at ${from}`;
     }
+    case "termsLapsed":
+      return `${currency.format(e.detail)} fee agreed, but the window shut before he signed`;
   }
 }
 

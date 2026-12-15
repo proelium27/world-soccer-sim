@@ -2735,6 +2735,125 @@ export const COUNTER_PADDING_DECAY = 0.5;
 export const NEGOTIATION_MAX_ROUNDS = 5;
 
 /**
+ * Personal terms (core/transfers/personalTerms.ts): once the user agrees a fee,
+ * the player names his wage. The user's purchases only; AI deals, free agents
+ * and extensions stay one-button.
+ *
+ * The haggle differs per player, from signals the game already has: how good
+ * he is (OVR), how keen he is on your club (appealScore, which already folds in
+ * stepping down a level, playing time, home and language), his age and how long
+ * his current deal has left, plus a hidden temperament fixed per player (its
+ * own seeded stream, never the shared rng).
+ *
+ * "Star" ramps from an average starter to elite on the OVR scale. "Keenness"
+ * ramps over the same band the Interest tag uses (playerChoice.ts): 0 at the
+ * Reluctant line, where the bid is refused outright, to 1 at Keen. Measured on
+ * fresh worlds (seeds 1-2, a top and a mid club, targets within 8 OVR of 78),
+ * reachable targets' appeal runs p10 -0.04, p50 0.02-0.06, p90 0.13-0.16, so
+ * that band spans nearly every player you can actually reach.
+ */
+export const TERMS_STAR_OVR_LO = 65 + OVR_SCALE_SHIFT;
+export const TERMS_STAR_OVR_HI = 80 + OVR_SCALE_SHIFT;
+/**
+ * His raise over max(current pay, standard rate):
+ * BASE + STAR*star + COOL*(1 - keenness)^2 + TEMPER*temperament. Stars weigh
+ * most, so the best players are clearly the toughest; squared keenness makes
+ * the raise climb steeply only as he nears Reluctant.
+ */
+export const TERMS_RAISE_BASE = 0.2;
+export const TERMS_RAISE_STAR = 0.45;
+export const TERMS_RAISE_COOL = 0.1;
+export const TERMS_RAISE_TEMPER = 0.25;
+/**
+ * His GIVE: the share of that raise (ask minus current pay) he'll give up.
+ * BASE + KEEN*keenness + VETERAN*(age 27->33 ramp) + EXPIRING*(deal ending) +
+ * CALM*(1 - temperament), +/- JITTER rolled once per
+ * window (windowSeed salt TERMS_SEED_SALT), clamped to MIN..MAX. His floor is
+ * current + (ask - current) * (1 - give), and never under current pay plus
+ * TERMS_MIN_RAISE: nobody moves clubs for nothing, so offering his current
+ * wage never signs him. Measuring the give on the raise rather than the ask
+ * is what keeps the no-pay-cut clamp from binding (it bound for 63% of
+ * targets when the give was a share of the ask).
+ */
+export const TERMS_GIVE_BASE = 0;
+export const TERMS_GIVE_KEEN = 0.3;
+export const TERMS_GIVE_VETERAN = 0.12;
+export const TERMS_GIVE_EXPIRING = 0.08;
+/**
+ * The give is then scaled by (1 - STAR_CUT * star): the best players know
+ * their worth and leave the least room. Additive, a star's bigger raise meant
+ * the same give left him the MOST room in money (review: ask-to-floor gap
+ * p50 11% under OVR 80 vs 18.5% at 87+).
+ */
+export const TERMS_GIVE_STAR_CUT = 0.9;
+export const TERMS_GIVE_CALM = 0.5;
+export const TERMS_GIVE_JITTER = 0.06;
+export const TERMS_GIVE_MIN = 0.05;
+export const TERMS_GIVE_MAX = 0.9;
+export const TERMS_MIN_RAISE = 0.03;
+export const TERMS_VETERAN_FLEX_AGE_LO = 27;
+export const TERMS_VETERAN_FLEX_AGE_HI = 33;
+/**
+ * His mood, shown in the panel so you can read him, is read off his give: at
+ * or over MOOD_KEEN_GIVE he's flexible, at or over MOOD_OPEN_GIVE he'll meet
+ * you partway, else he's holding out. Reading it is worth real money, because
+ * the mood sets two things a script can't guess:
+ *  - WALK: an offer under this fraction of what he needs ends talks. A hard
+ *    player's line sits close to his need, so a speculative offer that a
+ *    flexible player would counter makes a hard one walk.
+ *  - CONCEDE: how much of the distance to his need each counter gives up
+ *    (+/- CONCEDE_NOISE per round, scaled by how close your offer came), so
+ *    waiting for counters costs more against a hard player.
+ */
+export const TERMS_MOOD_KEEN_GIVE = 0.55;
+export const TERMS_MOOD_OPEN_GIVE = 0.28;
+export const TERMS_WALK_KEEN = 0.88;
+export const TERMS_WALK_OPEN = 0.95;
+export const TERMS_WALK_HARD = 0.98;
+export const TERMS_CONCEDE_KEEN = 0.35;
+export const TERMS_CONCEDE_OPEN = 0.2;
+export const TERMS_CONCEDE_HARD = 0.1;
+export const TERMS_CONCEDE_NOISE = 0.1;
+/**
+ * Every offer he turns down raises what he needs by this fraction (per offer,
+ * by mood): being haggled down irritates a player who knows his number, and
+ * barely bothers one keen to come. It is what makes creeping up from a low
+ * offer cost money, so naming the right number first time (by reading him)
+ * beats a fixed probe-and-split script.
+ */
+export const TERMS_IRRITATION_KEEN = 0.01;
+export const TERMS_IRRITATION_OPEN = 0.03;
+export const TERMS_IRRITATION_HARD = 0.05;
+/**
+ * A counter always keeps a rolled share (MIN..MAX) of the gap between what he
+ * needs and his ask at that length, so taking his counter always costs more
+ * than naming the right number yourself. Without it a fixed script (offer,
+ * split the difference, sign) landed within ~3% of the floor every time.
+ */
+export const TERMS_COUNTER_MARGIN_MIN = 0.15;
+export const TERMS_COUNTER_MARGIN_MAX = 0.35;
+/**
+ * Contract length against his preferred one (the age default), per season off
+ * it, and it depends on where he is in his career:
+ *  - a prime-age player (between the two ages below) wants TERMS_LENGTH_PREMIUM
+ *    more either way;
+ *  - a young player (TERMS_YOUNG_AGE or under) backs himself, so locking him in
+ *    longer costs TERMS_YOUNG_LONG_PREMIUM a season and a shorter deal only
+ *    TERMS_YOUNG_SHORT_PREMIUM;
+ *  - a veteran (TERMS_VETERAN_AGE or over) wants security, so he takes
+ *    TERMS_VETERAN_LONG_DISCOUNT a season LESS for a longer deal (never below
+ *    his current pay) and TERMS_LENGTH_PREMIUM more for a shorter one.
+ */
+export const TERMS_LENGTH_PREMIUM = 0.05;
+export const TERMS_YOUNG_AGE = 23;
+export const TERMS_VETERAN_AGE = 30;
+export const TERMS_YOUNG_LONG_PREMIUM = 0.08;
+export const TERMS_YOUNG_SHORT_PREMIUM = 0.03;
+export const TERMS_VETERAN_LONG_DISCOUNT = 0.03;
+/** He walks after this many wage offers without agreement. */
+export const TERMS_MAX_ROUNDS = 3;
+
+/**
  * Incoming Offers scout commentary: the scout's read on a buyer's offer
  * relative to the player's (scouting-noised) value to the user's own club.
  * At/above GOOD_RATIO the offer clears our valuation outright ("take it");
@@ -2773,8 +2892,9 @@ export const RECOMMENDED_NOISE_OVR_SCALE = 10;
 export const RECOMMENDED_MAX_PER_POSITION = 2;
 
 /**
- * One-button contract terms (design: contracts are never negotiated — one
- * "extend"/"sign" button shows the weekly wage and length). Length is
+ * One-button contract terms (extensions and free signings are never
+ * negotiated — one "extend"/"sign" button shows the weekly wage and length;
+ * only a transfer purchase goes through personal terms, personalTerms.ts). Length is
  * deterministic by age so the button can state exactly what it does.
  */
 export const EXTENSION_LENGTH_YOUNG = 3;

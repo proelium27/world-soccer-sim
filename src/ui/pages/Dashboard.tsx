@@ -7,6 +7,7 @@ import type { StoredTeam } from "../../core/teams/clubs.js";
 import { HelpHint } from "../components/HelpHint.js";
 import { computeStandings, type StandingsRow } from "../../core/standings.js";
 import { nextMatchday, transferWindowState } from "../../core/transfers/window.js";
+import { pendingTerms } from "../../core/transfers/negotiation.js";
 import { SimTargetForm } from "../components/SimTargetForm.js";
 import { SCOUTING_SPEND_MAX, RATING_LEADER_QUALIFY_FRACTION } from "../../core/constants.js";
 import { wageBill } from "../../core/finance/budget.js";
@@ -521,6 +522,29 @@ function DashboardBody({ league, userTeam }: { league: LeagueStore; userTeam: St
               new season starts{leaving > 0 ? `, and ${leaving} could leave if you don't step in` : ""}.
             </span>
             <Link to="/academy" className="btn btn-sm btn-outline-primary">Academy</Link>
+          </div>
+        );
+      })()}
+
+      {/* An agreed fee waiting on personal terms lapses when the window shuts
+          (settleUnsignedTerms), so say so while there is still time. */}
+      {(() => {
+        const waiting = pendingTerms(league);
+        if (waiting.length === 0) return null;
+        const ws = transferWindowState(league);
+        const names = waiting
+          .map((n) => league.players.find((p) => p.pid === n.pid)?.name)
+          .filter((name): name is string => Boolean(name));
+        const who = names.length === 1 ? names[0] : `${waiting.length} players`;
+        return (
+          <div className="alert alert-warning d-flex justify-content-between align-items-center gap-2 mb-3">
+            <span>
+              You&apos;ve agreed a fee for {who} but not personal terms. The window shuts after
+              matchday {ws.closesAfterMatchday}, and {waiting.length === 1
+                ? "if he hasn't signed by then the deal lapses."
+                : "any of them who haven't signed by then will lapse."}
+            </span>
+            <Link to="/transfers" className="btn btn-sm btn-outline-warning text-nowrap">Agree terms</Link>
           </div>
         );
       })()}

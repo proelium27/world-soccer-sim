@@ -25,6 +25,8 @@ import { WatchToggle } from "../components/WatchToggle.js";
 import { Flag } from "../components/Flag.js";
 import { OfferAmountInput } from "../components/OfferAmountInput.js";
 import { ClauseEditor } from "../components/ClauseEditor.js";
+import { PersonalTermsPanel } from "../components/PersonalTermsPanel.js";
+import type { WalkReason } from "../../core/transfers/personalTerms.js";
 import type { ProposedClause } from "../../core/transfers/clauses.js";
 import { clausesAreValid } from "../../core/transfers/clauses.js";
 import { PlayerRatingsTooltip } from "../components/PlayerRatingsTooltip.js";
@@ -84,6 +86,14 @@ function windowBanner(league: LeagueStore): React.ReactNode {
   );
 }
 
+/** Why personal terms ended, for the row (WalkReason; "none" = you walked away). */
+const TERMS_WALK_MESSAGE: Record<WalkReason | "none", string> = {
+  lowball: "Your offer was too far below what he wants, so he walked. The deal is off for this window.",
+  notImproving: "You didn't improve on your last offer, so he walked. The deal is off for this window.",
+  outOfOffers: "That was his last offer and it wasn't enough, so he walked. The deal is off for this window.",
+  none: "No agreement on personal terms. The deal is off for this window.",
+};
+
 interface NegotiationControlsProps {
   pid: number;
   negotiation: TransferNegotiation | undefined;
@@ -104,11 +114,26 @@ function NegotiationControls({
   const [draft, setDraft] = useState(() => String(suggested));
   const [clauses, setClauses] = useState<ProposedClause[]>([]);
 
+  // Block-level, so the result sits on its own line under the interest tag
+  // ("Open", "Keen") instead of running into it.
   if (negotiation?.status === "accepted") {
-    return <span className="text-success">Transferred</span>;
+    return <div className="text-success">Transferred</div>;
   }
   if (negotiation?.status === "collapsed") {
-    return <span className="text-danger">{talksCollapsedMessage(pid)}</span>;
+    // Talks that died at personal terms were the player's call (or yours), not the club's.
+    if (negotiation.terms) {
+      return <div className="text-danger">{TERMS_WALK_MESSAGE[negotiation.terms.walkReason ?? "none"]}</div>;
+    }
+    return <div className="text-danger">{talksCollapsedMessage(pid)}</div>;
+  }
+  if (negotiation?.status === "terms" && negotiation.terms) {
+    // Keyed by round so the wage box resets to his latest counter after each offer.
+    return (
+      <PersonalTermsPanel
+        key={negotiation.terms.offers.length}
+        negotiation={negotiation} disabled={disabled}
+      />
+    );
   }
 
   const lastOffer = negotiation?.offers.at(-1);
@@ -725,6 +750,9 @@ export function Transfers() {
         <div className="card mb-3">
           <div className="card-body">
             <h5 className="card-title">Other Negotiations</h5>
+            {/* Scrolls sideways on a phone rather than cutting off the
+                personal-terms controls (wage box, length, Walk away). */}
+            <div className="table-responsive">
             <table className="table table-sm align-middle">
               <tbody>
                 {orphaned.map((n) => {
@@ -764,6 +792,7 @@ export function Transfers() {
                 })}
               </tbody>
             </table>
+            </div>
           </div>
         </div>
       )}

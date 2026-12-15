@@ -37,7 +37,9 @@ export interface ContractTerms {
 }
 
 /**
- * The one-button contract terms (design: contracts are never negotiated).
+ * The one-button contract terms. Extensions and free signings are never
+ * negotiated; only the user's transfer purchases go through personal terms
+ * (transfers/personalTerms.ts), which use this as the starting point.
  * Salary is the standard rate for the player's current ovr; length is
  * deterministic by age — long deals for the young, short for the old —
  * unless the caller overrides it (the user's own extend UI lets them pick
