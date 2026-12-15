@@ -11,13 +11,17 @@
  * group it prints share of XI slots and mean OVR, plus the clubs' mean budget,
  * reputation and stature.
  *
+ * BASE=1 instead generates the world with the EDITS already in place (strength
+ * and linked money from season 0): the level an edited league should arrive at.
+ *
  * Run: SEED=1 SEASONS=20 EDIT=1 npx tsx scripts/strengthOriginProbe.ts
+ *      SEED=1 SEASONS=20 BASE=1 npx tsx scripts/strengthOriginProbe.ts
  */
 import { mulberry32 } from "../src/engine/rng.js";
 import { createLeagueState, type LeagueStore } from "../src/core/leagueState.js";
 import { simThrough } from "../src/core/simThrough.js";
 import { simOffseason } from "../src/core/offseason.js";
-import { competitionOf, divisionsOf, suggestedBudgetScale } from "../src/core/competitions.js";
+import { competitionOf, divisionsOf, suggestedBudgetScale, worldCompetitions } from "../src/core/competitions.js";
 import { leagueSpecFromDivisions, queueCountryEdit } from "../src/core/worldEdit.js";
 import { teamReputation } from "../src/core/teams/reputation.js";
 import { clubStatures } from "../src/core/ai/clubContext.js";
@@ -25,6 +29,7 @@ import { clubStatures } from "../src/core/ai/clubContext.js";
 const SEED = Number(process.env.SEED ?? 1);
 const SEASONS = Number(process.env.SEASONS ?? 20);
 const EDIT = process.env.EDIT === "1";
+const BASE = process.env.BASE === "1";
 const USER_TID = 0;
 const EDITS: Record<string, number> = process.env.EDITS
   ? Object.fromEntries(process.env.EDITS.split(",").map((e) => { const [c, v] = e.split(":"); return [c, Number(v)]; }))
@@ -90,7 +95,12 @@ function row(league: LeagueStore, s: number): void {
   console.log(JSON.stringify(out));
 }
 
-let league = createLeagueState(USER_TID, mulberry32(SEED), 0, undefined, undefined, true, null, "random");
+const comps = BASE
+  ? worldCompetitions().map((c) => c.country in EDITS
+    ? { ...c, strengthOffset: EDITS[c.country], budgetScale: suggestedBudgetScale(EDITS[c.country]) }
+    : c)
+  : undefined;
+let league = createLeagueState(USER_TID, mulberry32(SEED), 0, undefined, comps, true, null, "random");
 if (EDIT) {
   let pending = league.pendingCompetitions;
   for (const [country, strengthOffset] of Object.entries(EDITS)) {
