@@ -34,7 +34,7 @@ function defaultAbbrev(country: string): string {
   return country.replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 3);
 }
 import { MIN_DIVISION_TEAMS } from "../../core/calendar.js";
-import { STRENGTH_RISE_SEASONS } from "../../core/worldEdit.js";
+import { STRENGTH_SHIFT_SEASONS } from "../../core/worldEdit.js";
 import {
   parseRosterFile, retargetRosterFile, type NamedRosterFile,
 } from "../../core/teams/rosterFile.js";
@@ -1030,9 +1030,8 @@ export function LeagueSettings({
         <div className="form-text mb-2">
           Strength changes take effect gradually. The players already here keep their ratings.
           From next summer every club&apos;s academy brings through youngsters at the new level, and
-          the league follows as squads turn over. Made stronger, it gets most of the way in about{" "}
-          {STRENGTH_RISE_SEASONS} seasons. Made weaker, it moves about half the way in its first few
-          seasons and much more slowly after that.
+          the league follows as squads turn over. Stronger or weaker, it gets most of the way there in about{" "}
+          {STRENGTH_SHIFT_SEASONS} seasons.
         </div>
       )}
       <Slider
@@ -1334,8 +1333,8 @@ function LeaguePreview({ entry, resolved, title = "What this builds", drift = nu
     <div className="gm-panel mb-3">
       <div className="gm-panel-title">{title}</div>
       <p className="small mb-1">
-        {drift === "up" && `Heading here, most of the way in about ${STRENGTH_RISE_SEASONS} seasons: `}
-        {drift === "down" && "Heading down here, about half the way in a few seasons and slowly after that: "}
+        {drift === "up" && `Heading here, most of the way in about ${STRENGTH_SHIFT_SEASONS} seasons: `}
+        {drift === "down" && `Heading down here, most of the way in about ${STRENGTH_SHIFT_SEASONS} seasons: `}
         {describeStrength(resolved.strengthOffset, entry.spec.country)}
       </p>
       <p className="small mb-1">{shape}{split}</p>

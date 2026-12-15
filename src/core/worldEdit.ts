@@ -37,16 +37,14 @@ import { competitionForeignRules, type ForeignRule } from "./foreignRules.js";
 /**
  * How long a league takes to arrive at a strength set mid-save, quoted to the
  * player (Leagues tab, Manual). Measurements, not knobs: nothing reads them
- * but the copy. Raising and lowering are not symmetric, so there are two. See
- * `scripts/strengthEditProbe.ts` and the God Mode entry in
- * docs/ledger/management.md.
- *
- * Raised: about this many seasons to get most of the way there (a share of
- * the gap, so it reads the same for a small move and a big one). Lowered has
- * no number: about half the gap goes in the first few seasons and the rest
- * barely moves, so the copy says that in words.
+ * but the copy. About this many seasons to get most of the way there, either
+ * direction (a share of the gap, so it reads the same for a small move and a
+ * big one). Raised is measured against the control run; lowered against a
+ * world generated at the new strength, since that is the level it should
+ * reach. See `scripts/strengthEditProbe.ts`, `scripts/strengthOriginProbe.ts`
+ * and the God Mode entry in docs/ledger/management.md.
  */
-export const STRENGTH_RISE_SEASONS = 8;
+export const STRENGTH_SHIFT_SEASONS = 8;
 
 /**
  * Spec keys a mid-save edit may never move. Strength is not among them: it is
@@ -476,8 +474,8 @@ export function shiftAcademyBases(
  * place relative to the others and lands where a club of its standing would
  * sit in a league of the new strength.
  *
- * Why: without it a lowered league only got about half the way down in
- * twenty seasons. Reputation rises at 0.1 of the gap a season and falls at
+ * Why: without it a lowered league's clubs keep a big club's name for a
+ * generation. Reputation rises at 0.1 of the gap a season and falls at
  * 0.045, so a former power kept the stature that keeps its players and draws
  * new ones for a generation. A strengthened league gets no boost; it already
  * arrives on its own, and the rise rate catches reputation up anyway.
