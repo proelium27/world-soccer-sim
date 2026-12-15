@@ -10,7 +10,7 @@ import {
   windowSeed, departsAtRollover, acquisitionWageCharge, hasRosterRoom,
 } from "./transfers/negotiation.js";
 import { trueTransferValue } from "./finance/valuation.js";
-import { clampBudget, financeScale, financeScaleFor } from "./finance/budget.js";
+import { clampBudget, creditTeam, financeScale, financeScaleFor } from "./finance/budget.js";
 import { keepsDepthFloor } from "./freeAgency.js";
 import { resolveXI } from "./lineup/resolveXI.js";
 import { teamSlots } from "./lineup/formations.js";
@@ -116,10 +116,13 @@ export function executeLoan(
         return {
           ...t,
           roster: t.roster.filter((p) => p !== pid),
-          budget: clampBudget(
+          // A loan fee the USER receives is sale money and skips the ceiling.
+          ...creditTeam(
+            t,
             t.budget + fee,
             financeScaleFor(league.competitions, t.compId, t.tid, league.meta.userTid, league.difficulty),
-            t.hype,
+            t.tid === league.meta.userTid,
+            "sale",
           ),
         };
       }
