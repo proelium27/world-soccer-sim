@@ -86,6 +86,31 @@ export interface ManagerVerdictRecord extends SeasonVerdict {
   previousConfidence: number;
 }
 
+/**
+ * One season's board verdict and the offers that came with it, kept so the
+ * Manager History page can say what the board expected and who came calling
+ * each summer. `lastVerdict` only ever holds the newest, and the offers list is
+ * cleared once answered, so before this existed both were thrown away.
+ *
+ * Written by `reviewSeason` alongside `lastVerdict`, so a season the board never
+ * judged (a jumped season, a pre-board save) has no entry, and the page reads
+ * that absence as "not recorded" rather than guessing.
+ */
+export interface ManagerSeasonLog {
+  season: number;
+  /** The club judged. */
+  tid: number;
+  /** Where the board expected the club to finish, and out of how many. */
+  expectedRank: number;
+  clubs: number;
+  /** Confidence before and after the verdict. */
+  previousConfidence: number;
+  confidence: number;
+  sacked: boolean;
+  /** Clubs that offered you a job that summer (tids, possibly empty). */
+  offers: number[];
+}
+
 export interface ManagerState {
   /**
    * The board's confidence in you at your current club, 0-100. Falls when you
@@ -133,6 +158,12 @@ export interface ManagerState {
    * for anything before this existed. Read through `clubInterests`.
    */
   interests?: number[];
+  /**
+   * Every board verdict, oldest first (see `ManagerSeasonLog`). Optional and
+   * deliberately not backfilled: absent or missing a season means that season
+   * was never recorded, which the history page says plainly.
+   */
+  seasonLog?: ManagerSeasonLog[];
 }
 
 /**

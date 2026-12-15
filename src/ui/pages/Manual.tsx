@@ -540,12 +540,25 @@ export function Manual() {
             the Manager page. Job offers still arrive, so you keep the ability to move clubs when you
             want to; the board just can't move you.
           </p>
+          <h6>Your history</h6>
+          <p>
+            The Manager History page keeps your whole career in one place: every club and country
+            you've run, every season you saw through with its finish, record and cup runs, a trophy
+            cabinet, and the clubs and countries that offered you a job each summer. Seasons played
+            by a multi-season jump show up greyed out and don't count towards your totals, since the
+            AI was picking the team. During the offseason the season you just finished is already
+            there, marked "Just finished", and it's filed for good when the next season starts.
+            What the board expected each season and who came calling are
+            only kept from the first season you finish after this page arrived, so older seasons
+            say "Not recorded" rather than guess.
+          </p>
         </Section>
 
         <Section id="pages" title="The Pages">
           <p>Every screen in the game and what it's for:</p>
           <ul>
             <li><strong>Manager</strong>. Your job: how the board feels about you, any clubs that want to hire you, and the record of every club you've managed. Also where the "never sack me" switch lives.</li>
+            <li><strong>Manager History</strong>. Your whole career, club and country: every job, every season with where you finished and how the cups went, what the board expected, your trophy cabinet, your record and who offered you a job each summer.</li>
             <li><strong>Dashboard</strong>. Your current W/D/L record and next fixture front and center, with your division's standings on the left and the latest news headlines on the right. Below that, a Stat Leaders section splits league-wide leaders from your own squad's leaders across a few key stats, and below that a finances snapshot with the scouting-spend slider and the sim controls. Right at the bottom, away from all of that, sit three panels about the rest of the world: the ten best clubs anywhere by power ranking with your own picked out, and the Continental Cup and Continental Shield, each showing its league phase table until the knockout starts and its bracket after that. In the offseason a fourth joins them whenever there's a tournament on, which is the World Cup every fourth year and the confederation championships two years after that.</li>
             <li><strong>Standings</strong>. The league table, plus each club's current OVR/POT. A season dropdown lets you pull up any past season&apos;s final table next to the current one. The champion&apos;s row is highlighted, and the <a href="#cup">Continental Cup</a> and <a href="#shield">Continental Shield</a> qualification places are shaded. The promotion and relegation places are drawn as lines across the table: a solid line where the table settles it and a dashed one where a playoff still has to, with a key underneath naming the division you go up or down to. Before a ball has been kicked the position column is blank and nothing is shaded, since with every club on zero points the order isn&apos;t anything yet.</li>
             <li><strong>Continental Cup</strong>. The live league-phase table and knockout bracket for the current season, plus past winners via a season dropdown. More in <a href="#cup">The Continental Cup</a>.</li>
