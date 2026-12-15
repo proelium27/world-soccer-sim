@@ -277,22 +277,41 @@ export function playSuperCups(
     return built;
   };
 
+  // The worldwide matches pool every top flight, PLUS the division of any
+  // contestant playing outside one. That second part is not hypothetical: a
+  // domestic cup winner from the second tier qualifies for the continental
+  // competitions (see cup/qualification), so the Shield, the Cup or the
+  // Americas Cup can be won by a club that starts the new season below the top
+  // flight, and a holder can also be relegated in the same summer. A tier-1-only
+  // pool has no match data for that club, the tie was skipped, and because
+  // `superCupsPending` reads any unplayed tie as pending, the Dashboard sat on
+  // the champions cups card for the whole season. When both clubs are in a top
+  // flight this is exactly `tier1`, so no match that already played moves.
+  const tidToComp = new Map(teams.map((t) => [t.tid, t.compId]));
+  const worldwidePool = (...tids: number[]): Set<number> => {
+    const extra = tids
+      .map((tid) => tidToComp.get(tid))
+      .filter((c): c is number => c !== undefined && !tier1.has(c));
+    return extra.length === 0 ? tier1 : new Set([...tier1, ...extra]);
+  };
+
   return superCups.map((sc) => {
     if (sc.tie !== null) return sc;
     // Both worldwide matches pool every top flight in the world: the continental
     // one's two clubs are European, the intercontinental one's come from two
     // continents, and the world's top flights are the only shared baseline for
     // either.
+    const [homeTid, awayTid] = sc.teams;
     const pool = sc.competition === "domestic"
       ? poolFor(compsByCountry.get(sc.country ?? "") ?? new Set())
-      : poolFor(tier1);
-
-    const [homeTid, awayTid] = sc.teams;
+      : poolFor(worldwidePool(homeTid, awayTid));
     const hd = pool.get(homeTid);
     const ad = pool.get(awayTid);
-    // A contestant with no match data can't be fielded. Unreachable in a real
-    // save — both clubs were playing in this world a moment ago — but the match
-    // is skipped rather than half-played, leaving the trophy unawarded.
+    // A contestant with no match data can't be fielded. Every club in the
+    // world is in its own division's pool now (see `worldwidePool`), so this
+    // needs a tid that no longer exists; the match is skipped rather than
+    // half-played. It was reachable before that pool existed, and a skipped tie
+    // stays pending, which is what stuck the Dashboard on the preseason card.
     if (!hd || !ad) return sc;
 
     const compId = sc.compId ?? (sc.competition === "intercontinental"
