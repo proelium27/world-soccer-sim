@@ -42,7 +42,7 @@ import { INTEREST_KEEN, INTEREST_RELUCTANT } from "./playerChoice.js";
 import {
   TERMS_STAR_OVR_LO, TERMS_STAR_OVR_HI,
   TERMS_RAISE_BASE, TERMS_RAISE_STAR, TERMS_RAISE_COOL, TERMS_RAISE_TEMPER,
-  TERMS_GIVE_BASE, TERMS_GIVE_KEEN, TERMS_GIVE_VETERAN, TERMS_GIVE_EXPIRING, TERMS_GIVE_NONSTAR,
+  TERMS_GIVE_BASE, TERMS_GIVE_KEEN, TERMS_GIVE_VETERAN, TERMS_GIVE_EXPIRING, TERMS_GIVE_STAR_CUT,
   TERMS_GIVE_CALM, TERMS_GIVE_JITTER, TERMS_GIVE_MIN, TERMS_GIVE_MAX, TERMS_MIN_RAISE,
   TERMS_VETERAN_FLEX_AGE_LO, TERMS_VETERAN_FLEX_AGE_HI,
   TERMS_MOOD_KEEN_GIVE, TERMS_MOOD_OPEN_GIVE,
@@ -181,11 +181,13 @@ export function openingDemand(
   const askSalary = Math.max(least, roundSalary(Math.max(standard.salary, current) * (1 + raise)));
   // The share of his raise he'll give up. Measured on the raise, not the ask,
   // so the floor stays above his current pay instead of clamping to it.
+  // Scaled down for stars, so the best players leave the least room in money
+  // even though they ask the most.
   const give = Math.max(TERMS_GIVE_MIN, Math.min(TERMS_GIVE_MAX,
-    TERMS_GIVE_BASE + TERMS_GIVE_KEEN * sig.keen + TERMS_GIVE_VETERAN * sig.veteran
-    + TERMS_GIVE_EXPIRING * sig.expiring + TERMS_GIVE_NONSTAR * (1 - sig.star)
-    + TERMS_GIVE_CALM * (1 - sig.temperament)
-    + TERMS_GIVE_JITTER * (2 * (rolls[0] ?? 0.5) - 1),
+    (TERMS_GIVE_BASE + TERMS_GIVE_KEEN * sig.keen + TERMS_GIVE_VETERAN * sig.veteran
+      + TERMS_GIVE_EXPIRING * sig.expiring + TERMS_GIVE_CALM * (1 - sig.temperament)
+      + TERMS_GIVE_JITTER * (2 * (rolls[0] ?? 0.5) - 1))
+    * (1 - TERMS_GIVE_STAR_CUT * sig.star),
   ));
   const floor = Math.min(askSalary, Math.max(least, roundSalary(current + (askSalary - current) * (1 - give))));
   const mood: TermsMood = give >= TERMS_MOOD_KEEN_GIVE ? "keen"

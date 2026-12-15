@@ -2760,14 +2760,14 @@ export const TERMS_STAR_OVR_HI = 80 + OVR_SCALE_SHIFT;
  * most, so the best players are clearly the toughest; squared keenness makes
  * the raise climb steeply only as he nears Reluctant.
  */
-export const TERMS_RAISE_BASE = 0.15;
+export const TERMS_RAISE_BASE = 0.2;
 export const TERMS_RAISE_STAR = 0.45;
 export const TERMS_RAISE_COOL = 0.1;
 export const TERMS_RAISE_TEMPER = 0.25;
 /**
  * His GIVE: the share of that raise (ask minus current pay) he'll give up.
  * BASE + KEEN*keenness + VETERAN*(age 27->33 ramp) + EXPIRING*(deal ending) +
- * NONSTAR*(1 - star) + CALM*(1 - temperament), +/- JITTER rolled once per
+ * CALM*(1 - temperament), +/- JITTER rolled once per
  * window (windowSeed salt TERMS_SEED_SALT), clamped to MIN..MAX. His floor is
  * current + (ask - current) * (1 - give), and never under current pay plus
  * TERMS_MIN_RAISE: nobody moves clubs for nothing, so offering his current
@@ -2775,15 +2775,21 @@ export const TERMS_RAISE_TEMPER = 0.25;
  * is what keeps the no-pay-cut clamp from binding (it bound for 63% of
  * targets when the give was a share of the ask).
  */
-export const TERMS_GIVE_BASE = 0.02;
-export const TERMS_GIVE_KEEN = 0.55;
-export const TERMS_GIVE_VETERAN = 0.15;
-export const TERMS_GIVE_EXPIRING = 0.1;
-export const TERMS_GIVE_NONSTAR = 0.1;
-export const TERMS_GIVE_CALM = 0.2;
+export const TERMS_GIVE_BASE = 0;
+export const TERMS_GIVE_KEEN = 0.3;
+export const TERMS_GIVE_VETERAN = 0.12;
+export const TERMS_GIVE_EXPIRING = 0.08;
+/**
+ * The give is then scaled by (1 - STAR_CUT * star): the best players know
+ * their worth and leave the least room. Additive, a star's bigger raise meant
+ * the same give left him the MOST room in money (review: ask-to-floor gap
+ * p50 11% under OVR 80 vs 18.5% at 87+).
+ */
+export const TERMS_GIVE_STAR_CUT = 0.9;
+export const TERMS_GIVE_CALM = 0.5;
 export const TERMS_GIVE_JITTER = 0.06;
 export const TERMS_GIVE_MIN = 0.05;
-export const TERMS_GIVE_MAX = 0.8;
+export const TERMS_GIVE_MAX = 0.9;
 export const TERMS_MIN_RAISE = 0.03;
 export const TERMS_VETERAN_FLEX_AGE_LO = 27;
 export const TERMS_VETERAN_FLEX_AGE_HI = 33;
@@ -2799,8 +2805,8 @@ export const TERMS_VETERAN_FLEX_AGE_HI = 33;
  *    (+/- CONCEDE_NOISE per round, scaled by how close your offer came), so
  *    waiting for counters costs more against a hard player.
  */
-export const TERMS_MOOD_KEEN_GIVE = 0.6;
-export const TERMS_MOOD_OPEN_GIVE = 0.3;
+export const TERMS_MOOD_KEEN_GIVE = 0.55;
+export const TERMS_MOOD_OPEN_GIVE = 0.28;
 export const TERMS_WALK_KEEN = 0.88;
 export const TERMS_WALK_OPEN = 0.95;
 export const TERMS_WALK_HARD = 0.98;

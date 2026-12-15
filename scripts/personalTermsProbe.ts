@@ -92,8 +92,8 @@ const SCRIPTS: Record<string, Step> = {
     return r === 0 ? raiseAt(t, x[t.terms.mood])
       : r === 1 && c ? at(t, (c.salary + raiseAt(t, x[t.terms.mood]).salary) / 2) : "sign";
   },
-  "MOOD-AWARE one offer (keen 40% / open 70% / hard 95% of raise)": (t, _c, r) => {
-    const x: Record<TermsMood, number> = { keen: 0.4, open: 0.7, hard: 0.95 };
+  "MOOD-AWARE one offer (keen 45% / open 72% / hard 96% of raise)": (t, _c, r) => {
+    const x: Record<TermsMood, number> = { keen: 0.45, open: 0.72, hard: 0.96 };
     return r === 0 ? raiseAt(t, x[t.terms.mood]) : "sign";
   },
 };
@@ -115,6 +115,12 @@ for (const buyer of BUYERS) {
     const pct = (x: number) => `${(100 * x).toFixed(1)}%`.padStart(7);
     console.log(label.padEnd(66), pct(signed / targets.length), pct(signed ? over / signed : 0), "  ", pct(signed ? ofAsk / signed : 0));
   }
+  // Room he leaves (ask-to-floor gap as a share of his ask), by OVR band: the
+  // best players should leave the least.
+  const p50 = (xs: number[]) => xs.length ? xs.slice().sort((a, b) => a - b)[Math.floor((xs.length - 1) / 2)] : NaN;
+  const gap = (t: Target) => 1 - t.terms.floor / t.terms.ask.salary;
+  const band = (lo: number, hi: number) => targets.filter((t) => t.ovr >= lo && t.ovr < hi).map(gap);
+  console.log(`room left p50 (ask-to-floor gap / ask): OVR<80 ${(100 * p50(band(0, 80))).toFixed(1)}%, 80-86 ${(100 * p50(band(80, 87))).toFixed(1)}%, 87+ ${(100 * p50(band(87, 200))).toFixed(1)}%`);
   // The review's veteran + longer-contract check: current wage on two seasons more.
   const vets = targets.filter((t) => t.terms.age >= 30);
   const vetSigned = vets.filter((t) => respondToTerms(

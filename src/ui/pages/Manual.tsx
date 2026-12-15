@@ -2547,12 +2547,13 @@ export function Manual() {
             how long he wants to sign for, and you have to agree a contract with him before the
             deal happens. He won't move for nothing, so he asks for a raise on what he earns now
             (or on the going rate for his level, if that's higher), and he'll never sign for his old
-            wage. How big a raise, and how much of it he'll give up, depends on who he is. The best
-            players ask the most and are the toughest. A player who's only lukewarm about your club
-            hardly gives any ground, while one who's keen to join will give up most of his raise.
-            Older players and anyone whose contract is running out are easier to deal with, and
-            every player has his own temperament on top, so two similar players can haggle quite
-            differently. The panel tells you how he's dealing: flexible on wages, will meet you
+            wage: the least he'll ever take is 3% over what he's on. How big a raise, and how much of
+            it he'll give up, depends on who he is. The best
+            players ask the most and leave the least room to haggle. A player who's keen to join
+            gives more ground than one who's only lukewarm about your club, and older players and
+            anyone whose contract is running out are easier to deal with. But temperament counts
+            most of all: some players are easy-going and some are hard-nosed, so two similar
+            players can haggle quite differently. The panel tells you how he's dealing: flexible on wages, will meet you
             partway, or holding out for his number. Read it, because it's worth real money. Offer
             him a weekly wage and a contract of 1 to 4 seasons. He signs if it's enough. If it
             isn't, he counters, coming down further the closer your offer was, but his counter
@@ -2564,7 +2565,7 @@ export function Manual() {
             chance isn't enough he walks. Length matters to him, and how
             depends on his age: a young player backs himself, so tying him down for longer than he
             wants costs extra; a veteran of 30 or more wants security and will take a little less
-            for a longer deal (never less than he earns now); everyone else wants a bit more for
+            for a longer deal, though never less than 3% more than he earns now; everyone else wants a bit more for
             any length other than his own. Like the club's price, his real
             bottom line is fixed for the whole window, so there's no rerolling it. When he signs,
             the fee leaves your budget, his new contract starts, and he joins your squad. In-season

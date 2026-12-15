@@ -540,7 +540,9 @@ function DashboardBody({ league, userTeam }: { league: LeagueStore; userTeam: St
           <div className="alert alert-warning d-flex justify-content-between align-items-center gap-2 mb-3">
             <span>
               You&apos;ve agreed a fee for {who} but not personal terms. The window shuts after
-              matchday {ws.closesAfterMatchday}, and if he hasn&apos;t signed by then the deal lapses.
+              matchday {ws.closesAfterMatchday}, and {waiting.length === 1
+                ? "if he hasn't signed by then the deal lapses."
+                : "any of them who haven't signed by then will lapse."}
             </span>
             <Link to="/transfers" className="btn btn-sm btn-outline-warning text-nowrap">Agree terms</Link>
           </div>

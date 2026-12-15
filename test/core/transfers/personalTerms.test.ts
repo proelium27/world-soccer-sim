@@ -90,8 +90,8 @@ describe("openingDemand: the haggle differs per player", () => {
     const keen = openingDemand(p, S, INTEREST_KEEN, 0.5, MID);
     const cool = openingDemand(p, S, -0.04, 0.5, MID);
     expect(cool.ask.salary).toBeGreaterThan(keen.ask.salary);
-    expect(cool.floor / keen.floor).toBeGreaterThan(1.15);
-    expect(giveOf(cool, p.contract.salary)).toBeLessThan(giveOf(keen, p.contract.salary) - 0.4);
+    expect(cool.floor / keen.floor).toBeGreaterThan(1.1);
+    expect(giveOf(cool, p.contract.salary)).toBeLessThan(giveOf(keen, p.contract.salary) - 0.15);
   });
 
   it("a star asks far more and gives up less of it than a squad player", () => {
@@ -100,6 +100,15 @@ describe("openingDemand: the haggle differs per player", () => {
     const squad = openingDemand(fakePlayer(72, pay), S, 0.05, 0.5, MID);
     expect(star.ask.salary / squad.ask.salary).toBeGreaterThan(1.3);
     expect(giveOf(star, pay)).toBeLessThan(giveOf(squad, pay));
+  });
+
+  it("the best players leave the least room, even though they ask the most", () => {
+    const room = (d: { ask: { salary: number }; floor: number }) => 1 - d.floor / d.ask.salary;
+    const pay = 52 * 30_000;
+    const star = openingDemand(fakePlayer(91, pay), S, 0.05, 0.5, MID);
+    const squad = openingDemand(fakePlayer(72, pay), S, 0.05, 0.5, MID);
+    expect(star.ask.salary).toBeGreaterThan(squad.ask.salary);
+    expect(room(star)).toBeLessThan(room(squad) * 0.6);
   });
 
   it("a veteran on an expiring deal gives up more of his raise than a prime player tied down", () => {
