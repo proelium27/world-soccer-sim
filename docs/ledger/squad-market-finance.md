@@ -71,18 +71,18 @@
     - The panel's mood words ("Flexible on wages" / "Will meet you partway" / "Holding out for his number") are deliberately not the Interest tag's Keen/Open, which describes the club, not the money. Every mood hints at its walk line.
   - **Strategy probe, `scripts/personalTermsProbe.ts` (seed 1, ~400 targets per buyer, re-run after any retune).** "Over floor" is the average premium paid on signed deals.
 
-    | Script | Ashbourne (top flight): signed / over floor | Alnwick (third tier): signed / over floor |
+    | Script (round 4) | Ashbourne (top flight): signed / over floor | Alnwick (third tier): signed / over floor |
     | --- | --- | --- |
-    | sign at his ask | 100% / 15.9% | 100% / 16.6% |
-    | offer current wage, then sign his counter | 16.5% / 18.8% | 70.0% / 14.0% |
-    | 88% of ask, split the difference, sign | 84.5% / 5.3% | 97.0% / 4.1% |
-    | 90% of ask, then sign | 90.8% / 6.8% | 98.3% / 5.8% |
-    | 95% of ask, then sign | 99.8% / 10.1% | 100% / 10.7% |
-    | 80% of the raise, then sign | 99.0% / 9.4% | 100% / 11.4% |
-    | **mood-aware, one offer (40 / 70 / 95% of the raise)** | **100% / 5.1%** | **100% / 3.9%** |
-    | mood-aware ladder | 82.0% / 4.5% | 96.3% / 2.5% |
+    | sign at his ask | 100% / 11.1% | 100% / 14.7% |
+    | offer current wage, then sign his counter | 9.7% / 13.9% | 46.2% / 13.7% |
+    | 88% of ask, split the difference, sign | 58.6% / 2.8% | 92.3% / 2.8% |
+    | 90% of ask, then sign | 69.6% / 4.2% | 93.8% / 4.3% |
+    | 95% of ask, then sign | 96.3% / 6.2% | 99.5% / 9.1% |
+    | 80% of the raise, then sign | 87.5% / 6.1% | 98.0% / 9.3% |
+    | **mood-aware, one offer (45 / 72 / 96% of the raise)** | **100% / 4.5%** | **100% / 3.9%** |
+    | mood-aware ladder | 79.3% / 4.2% | 84.9% / 3.6% |
 
-    Among scripts that never lose the player, reading the mood halves the premium (5.1% vs ≥9.4%). The mood-blind 88% ladder loses every player holding out (15.5% of targets at the top club). At a third-tier buyer three-quarters of targets read keen, so there is less to read and the gap narrows; that is the honest limit of a single visible signal. Veterans offered their current wage on a contract two seasons longer: **0/239** sign (the review measured 82% on v2). The minimum raise binds for 0% of top-flight targets and 25% of third-tier ones (very keen, cheap players).
+    Moods: Ashbourne 50 / 184 / 167, Alnwick 209 / 163 / 31 (was 73% Flexible there). Room left (ask-to-floor gap ÷ ask, p50): OVR <80 11.1%, 80-86 9.2%, 87+ 5.2%. Reading the mood is the only script that signs everyone, and it pays less than any mood-blind script that comes close (≥96% signed costs ≥6.2%). The cheapest blind script, the 88% ladder, loses 41% of top-flight targets and 8% of third-tier ones. Veterans on their current wage plus two seasons: **0/239**. The minimum raise binds for 0% / 12% of targets.
   - **Counters don't reveal the floor.** A counter moves from where he stood toward his need by `concede[round] × (0.3 + 0.7 × closeness)`, where closeness runs from his walk line (0) to his need (1), and stops at need + a rolled 15-35% of the need-to-ask gap. A better offer moves him further. An earlier cut measured the share against *your offer*, so a lower offer pulled the counter down further; the test caught it. All rolls (give jitter, two per round) are drawn once at fee agreement from `windowSeed(salt 11)` and stored on `PersonalTerms` (`concede`, `margin`, `lowball`, `irritation`, `mood`), so `respondToTerms` stays pure. Walks return a `WalkReason` (`lowball` / `notImproving` / `outOfOffers`), stored as `terms.walkReason` for the row message.
   - **Determinism:** the give roll (`TERMS_GIVE_JITTER`) comes from `windowSeed(..., salt 11)` (`TERMS_SEED_SALT`). **Salt 3 was the first pick and code review caught that it collides**: `recommendedTransfers` jitters with `3 + refreshNonce * 1000`, so on an unrefreshed page a player's rank in the list would have been drawn from the same stream as his hidden bottom line. Taken salts: 1 reservation, 2 scout, 3+1000n recommendations, 4 inbound, 5 loans, 7 commentary, so zero shared-rng draws, and the demand is fixed for the window. Ask and floor are **computed once at fee agreement and persisted on the negotiation**, so they cannot drift while you haggle (and the expensive `playerChoice` context build isn't redone per click).
   - **One shared gate, `purchaseContext`**, now holds every non-money check (window, seller still holds him, loan, `movedThisWindow`, roster room, embargo, for-sale, protected star, will, reluctance, registration, `departsAtRollover`). It is re-run at signing because the world moves between fee and terms. `acceptCounterOffer` previously skipped the **embargo** check; it now gets it through the shared gate. At signing the budget is checked against fee + `termsWageCharge` at the **new** salary. A blocked signing is a **no-op, not a lost round** (the check runs before `respondToTerms`). Because a blocked deal would otherwise sit in `"terms"` with dead buttons (e.g. the AI market sold him mid-window), `termsSigningBlocked` drives a message on the panel. The panel judges money with `userSpendPolicy` + `affordable`, the same overdraft-aware rule as the actions. It also refuses a non-improving offer up front (`offerStrength` orders offers exactly as `respondToTerms` does without revealing the floor), as the fee controls do. `acceptCounterOffer` also switched from the raw budget to `affordable` with the overdraft, which fixes an old inconsistency where a counter you could afford on overdraft silently did nothing.
