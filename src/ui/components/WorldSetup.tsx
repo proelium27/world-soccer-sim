@@ -1335,7 +1335,9 @@ function LeaguePreview({ entry, resolved, title = "What this builds", drift = nu
       <p className="small mb-1">
         {drift === "up" && `Heading here, most of the way in about ${STRENGTH_SHIFT_SEASONS} seasons: `}
         {drift === "down" && `Heading down here, most of the way in about ${STRENGTH_SHIFT_SEASONS} seasons: `}
-        {describeStrength(resolved.strengthOffset, entry.spec.country)}
+        {drift
+          ? lowerFirst(describeStrength(resolved.strengthOffset, entry.spec.country))
+          : describeStrength(resolved.strengthOffset, entry.spec.country)}
       </p>
       <p className="small mb-1">{shape}{split}</p>
       <p className="small mb-1">{swap} {champion}</p>
@@ -1353,3 +1355,8 @@ const PLAYOFF_WORDS: Record<PlayoffFormat, string> = {
   german: "playoff against the club above",
   french: "playoff ladder against the club above",
 };
+
+/** Lowercase the first letter, for a sentence that follows a colon. */
+function lowerFirst(s: string): string {
+  return s.charAt(0).toLowerCase() + s.slice(1);
+}
