@@ -466,8 +466,8 @@ export function Transfers() {
               valuation is your baseline for offers, but the selling club&apos;s
               real price may differ.
               {league.phase === "regular" && (
-                <> Mid-season buys also charge the player&apos;s season wages
-                on top of the fee.</>
+                <> Mid-season buys also charge the rest of the player&apos;s
+                season wages on top of the fee.</>
               )}
             </p>
             <PlayerFilterBar

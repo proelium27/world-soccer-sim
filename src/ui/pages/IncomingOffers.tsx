@@ -237,7 +237,7 @@ export function IncomingOffers() {
           walked-away counter ends talks for that player for the rest of this
           window.
           {league.phase === "regular" && (
-            <> The buyer covers the player&apos;s season wages on top of any fee.</>
+            <> The buyer covers the rest of the player&apos;s season wages on top of any fee, and you get that share back.</>
           )}
         </p>
       )}
