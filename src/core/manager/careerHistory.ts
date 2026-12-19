@@ -301,6 +301,7 @@ function provisionalRecord(league: LeagueStore, tid: number): ClubSeasonRecord |
     americasGoalkeeperOfYearPid: null,
     americasDefenderOfYearPid: null,
     americasTeamOfYearPids: [],
+    goldenBoyPid: null,
     cupRun,
     shieldRun: run(league.shield),
     americasRun,
