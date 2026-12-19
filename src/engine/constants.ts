@@ -18,7 +18,7 @@ export const SAVE_BASE = 0.68; // on-target shot is saved (else goal)
 // well above his team's baseline; a poor finisher on a strong side underscores.
 // Applied to onTargetP/saveP in resolveShot, never to xG (so goals-vs-xG still
 // reveals finishing skill). The fast composite-only simMatch is unaffected.
-export const SHOOTER_FINISH_WEIGHT = 0.3;
+export const SHOOTER_FINISH_WEIGHT = Number(globalThis.process?.env?.SFW ?? 0.3);
 
 /**
  * How sharply a player's own rating decides whether HE is the one credited with
@@ -69,6 +69,8 @@ export const SHOOTER_FINISH_WEIGHT = 0.3;
  * player, and pickCarrier picks who LOST the ball. Steepen credit, not blame.
  */
 export const ATTRIBUTION_RATING_EXPONENT = 2;
+
+export const SHOOTER_RATING_EXPONENT = Number(globalThis.process?.env?.SRE ?? 2);
 
 export const TURNOVER_BASE = 0.14; // per-tick prob possession changes hands
 // Of every turnover (see TURNOVER_BASE above), the share credited as a

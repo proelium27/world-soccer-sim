@@ -8,6 +8,7 @@ import {
   CROSSES_PER_TICK,
   CROSS_NOISE,
   ATTRIBUTION_RATING_EXPONENT,
+  SHOOTER_RATING_EXPONENT,
   BOOKED_FOUL_WEIGHT,
 } from "./constants.js";
 
@@ -284,7 +285,7 @@ function weightedPick(
 export function pickShooter(rng: () => number, players: MatchPlayer[]): MatchPlayer {
   const outfield = players.filter((p) => p.slot !== "GK");
   if (outfield.length === 0) return players[0];
-  return weightedPick(rng, outfield, SHOT_WEIGHTS, "shooting", ATTRIBUTION_RATING_EXPONENT);
+  return weightedPick(rng, outfield, SHOT_WEIGHTS, "shooting", SHOOTER_RATING_EXPONENT);
 }
 
 export function pickAssister(
