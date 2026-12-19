@@ -3,6 +3,7 @@ import type { Player } from "../players/types.js";
 import type { StoredTeam } from "./clubs.js";
 import { computeTeamRating } from "./teamRating.js";
 import { teamSlots } from "../lineup/formations.js";
+import { engineStrengthByTid } from "./engineStrength.js";
 import {
   POWER_EXPECTED_POINTS_SLOPE,
   POWER_GD_WEIGHT,
@@ -22,7 +23,7 @@ export interface TeamFormStats {
   performanceBonus: number;
 }
 
-/** Points a team "should" earn against a given opponent, purely from the OVR gap — see POWER_* in constants.ts. */
+/** Points a team "should" earn against a given opponent, purely from the strength gap — see POWER_* in constants.ts. */
 function expectedPoints(ownOvr: number, oppOvr: number): number {
   const raw = 1.5 + POWER_EXPECTED_POINTS_SLOPE * (ownOvr - oppOvr);
   return Math.min(3, Math.max(0, raw));
@@ -36,9 +37,9 @@ function expectedPoints(ownOvr: number, oppOvr: number): number {
  */
 export function computeTeamForm(
   tid: number,
-  ownOvr: number,
+  ownStrength: number,
   matches: PlayedMatch[],
-  ovrByTid: Map<number, number>,
+  strengthByTid: Map<number, number>,
 ): TeamFormStats {
   let played = 0;
   let won = 0;
@@ -71,10 +72,10 @@ export function computeTeamForm(
     else if (ownGoals === oppGoals) drawn++;
     else lost++;
 
-    const oppOvr = ovrByTid.get(oppTid) ?? ownOvr;
+    const oppStrength = strengthByTid.get(oppTid) ?? ownStrength;
     const actualPoints = ownGoals > oppGoals ? 3 : ownGoals === oppGoals ? 1 : 0;
     const cappedGd = Math.min(POWER_GD_CAP, Math.max(-POWER_GD_CAP, ownGoals - oppGoals));
-    performanceTotal += (actualPoints - expectedPoints(ownOvr, oppOvr)) + POWER_GD_WEIGHT * cappedGd;
+    performanceTotal += (actualPoints - expectedPoints(ownStrength, oppStrength)) + POWER_GD_WEIGHT * cappedGd;
   }
 
   return {
@@ -88,8 +89,14 @@ export interface PowerRankingRow {
   tid: number;
   /** The club's competition at snapshot time — a later promotion/relegation shouldn't relabel history. */
   compId: number;
+  /** Listed squad OVR (computeTeamRating): XI plus a depth-weighted bench. Shown, not ranked on. */
   ovr: number;
   pot: number;
+  /**
+   * Engine strength (engineStrength.ts, on the OVR scale) plus the form bonus.
+   * The rows are sorted on this. Snapshots taken before 2026-12 hold squad OVR
+   * plus form here instead; they are history and are not recomputed.
+   */
   powerScore: number;
   played: number;
   won: number;
@@ -109,7 +116,7 @@ export interface PowerRankingSnapshot {
 }
 
 /**
- * Rank every club by squad rating + form, exactly as the Power Rankings page
+ * Rank every club by engine strength + form, exactly as the Power Rankings page
  * displays it. Used both for the page's live "Current" view and for the
  * persisted mid-season snapshots simThrough appends to
  * LeagueStore.powerRankingHistory (past rankings can't be recomputed later —
@@ -130,16 +137,22 @@ export function computePowerRankingSnapshot(
     return { team, rating: computeTeamRating(roster, team.starters, teamSlots(team)) };
   });
   const ovrByTid = new Map(withRatings.map(({ team, rating }) => [team.tid, rating.ovr]));
+  // Rank on what the match engine plays (the composites of the XI that would
+  // take the field today), not on listed OVR: the two drift apart as injuries,
+  // bans and out-of-position players pile up, and over a long save as leagues
+  // flatten (docs/ledger/match-stats-awards.md, "Power Rankings rank on engine strength").
+  const strengthByTid = engineStrengthByTid(teams, playerByPid, ovrByTid);
 
   const rows = withRatings
     .map(({ team, rating }): PowerRankingRow => {
-      const form = computeTeamForm(team.tid, rating.ovr, played, ovrByTid);
+      const strength = strengthByTid.get(team.tid) ?? rating.ovr;
+      const form = computeTeamForm(team.tid, strength, played, strengthByTid);
       return {
         tid: team.tid,
         compId: team.compId,
         ovr: rating.ovr,
         pot: rating.pot,
-        powerScore: rating.ovr + form.performanceBonus,
+        powerScore: strength + form.performanceBonus,
         played: form.played,
         won: form.won,
         drawn: form.drawn,

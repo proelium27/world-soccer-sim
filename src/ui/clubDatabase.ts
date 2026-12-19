@@ -33,7 +33,7 @@ export interface ClubDbRow {
   /** Squad rating: XI plus a depth-weighted bench, as Standings shows it. */
   ovr: number;
   pot: number;
-  /** Squad rating blended with current-season form — the Power Rankings score. */
+  /** Engine strength plus current-season form: the Power Rankings score. */
   powerScore: number;
   squadSize: number;
   /** Mean age of the senior squad, or 0 for an empty roster. */

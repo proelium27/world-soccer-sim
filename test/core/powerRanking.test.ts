@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { computeTeamForm, computePowerRankingSnapshot } from "../../src/core/teams/powerRanking.js";
 import { computeTeamRating } from "../../src/core/teams/teamRating.js";
+import { engineStrengthByTid } from "../../src/core/teams/engineStrength.js";
 import { mulberry32 } from "../../src/engine/rng.js";
 import { generateLeague } from "../../src/core/league/generate.js";
 import type { PlayedMatch } from "../../src/core/standings.js";
@@ -103,22 +104,44 @@ describe("computePowerRankingSnapshot", () => {
     }
   });
 
-  it("with no matches played, powerScore equals the club's squad OVR and the record is zeroed", () => {
+  it("with no matches played, powerScore is the club's engine strength, OVR is listed OVR, the record is zeroed", () => {
     const { teams, players } = makeFixture();
     const snapshot = computePowerRankingSnapshot(teams, players, [], 1, 5);
 
     const playerByPid = new Map(players.map((p) => [p.pid, p]));
+    const ovrByTid = new Map(snapshot.rows.map((r) => [r.tid, r.ovr]));
+    const strength = engineStrengthByTid(teams, playerByPid, ovrByTid);
     for (const row of snapshot.rows) {
       const team = teams.find((t) => t.tid === row.tid)!;
       const roster = team.roster.map((pid) => playerByPid.get(pid)!);
       expect(row.ovr).toBe(computeTeamRating(roster, null).ovr);
-      expect(row.powerScore).toBe(row.ovr);
+      expect(row.powerScore).toBe(strength.get(row.tid));
       expect(row.played).toBe(0);
       expect(row.performanceBonus).toBe(0);
     }
   });
 
-  it("a win over an even-strength opponent lifts a club's powerScore above its raw OVR", () => {
+  it("ranks an injury-hit club below where its listed OVR would put it", () => {
+    const { teams, players } = makeFixture();
+    const before = computePowerRankingSnapshot(teams, players, [], 1, 5);
+    const top = before.rows[0];
+    const team = teams.find((t) => t.tid === top.tid)!;
+    const playerByPid = new Map(players.map((p) => [p.pid, p]));
+    const stars = new Set(team.roster
+      .map((pid) => playerByPid.get(pid)!)
+      .filter((p) => p.pos !== "GK")
+      .sort((a, b) => b.ovr - a.ovr)
+      .slice(0, 5)
+      .map((p) => p.pid));
+    const hurt = players.map((p) => stars.has(p.pid) ? { ...p, injury: { type: "Knee", gamesRemaining: 9 } } : p);
+    const after = computePowerRankingSnapshot(teams, hurt, [], 1, 5);
+    const row = after.rows.find((r) => r.tid === top.tid)!;
+    expect(row.ovr).toBe(top.ovr);
+    expect(row.powerScore).toBeLessThan(top.powerScore);
+    expect(after.rows.findIndex((r) => r.tid === top.tid)).toBeGreaterThan(0);
+  });
+
+  it("a win over an even-strength opponent lifts a club's powerScore above its engine strength", () => {
     const { teams, players } = makeFixture();
     const winner = teams[0].tid;
     const loser = teams[1].tid;
@@ -128,10 +151,12 @@ describe("computePowerRankingSnapshot", () => {
 
     const winnerRow = snapshot.rows.find((r) => r.tid === winner)!;
     const loserRow = snapshot.rows.find((r) => r.tid === loser)!;
-    expect(winnerRow.powerScore).toBeGreaterThan(winnerRow.ovr);
+    const base = computePowerRankingSnapshot(teams, players, [], 1, 5);
+    const baseScore = (tid: number) => base.rows.find((r) => r.tid === tid)!.powerScore;
+    expect(winnerRow.powerScore).toBeGreaterThan(baseScore(winner));
     expect(winnerRow.won).toBe(1);
     expect(winnerRow.gd).toBe(3);
-    expect(loserRow.powerScore).toBeLessThan(loserRow.ovr);
+    expect(loserRow.powerScore).toBeLessThan(baseScore(loser));
     expect(loserRow.lost).toBe(1);
   });
 
