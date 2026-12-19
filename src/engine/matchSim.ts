@@ -86,6 +86,7 @@ import {
   eventTypeFromShot,
   emptyLine,
   attributeTouchStats,
+  expectedFinisherRating,
 } from "./attribution.js";
 import { hashInts, mulberry32 } from "./rng.js";
 import { computeMatchRating, RATING_BASELINE } from "./matchRating.js";
@@ -278,10 +279,8 @@ export function finisherAdj(
   onPitch: MatchPlayer[],
   key: "shooting" | "heading",
 ): number {
-  const outfield = onPitch.filter((p) => p.slot !== "GK");
-  if (outfield.length === 0) return 0;
-  const avg = outfield.reduce((a, p) => a + p[key], 0) / outfield.length;
-  return SHOOTER_FINISH_WEIGHT * ((finisher[key] - avg) / 100);
+  if (!onPitch.some((p) => p.slot !== "GK")) return 0;
+  return SHOOTER_FINISH_WEIGHT * ((finisher[key] - expectedFinisherRating(onPitch, key)) / 100);
 }
 
 /** Simulate one match. (PoC lines 76-141) */

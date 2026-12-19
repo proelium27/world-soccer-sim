@@ -282,6 +282,27 @@ function weightedPick(
   return players[players.length - 1];
 }
 
+/**
+ * The rating the man who ends up taking the shot (or the corner header) has on
+ * average: each outfielder's `key` weighted by exactly the odds `pickShooter` /
+ * `pickHeader` give him. `finisherAdj` centres the individual-finisher effect
+ * on this, so it is zero on average over a team's real shots and leaves
+ * league scoring where the team composites put it, whatever the exponent.
+ */
+export function expectedFinisherRating(players: MatchPlayer[], key: "shooting" | "heading"): number {
+  const posWeights = key === "shooting" ? SHOT_WEIGHTS : HEADER_WEIGHTS;
+  const exponent = key === "shooting" ? SHOOTER_RATING_EXPONENT : ATTRIBUTION_RATING_EXPONENT;
+  let total = 0;
+  let sum = 0;
+  for (const p of players) {
+    if (p.slot === "GK") continue;
+    const w = posWeights[p.slot] * (p[key] + 10) ** exponent;
+    total += w;
+    sum += w * p[key];
+  }
+  return total > 0 ? sum / total : 0;
+}
+
 export function pickShooter(rng: () => number, players: MatchPlayer[]): MatchPlayer {
   const outfield = players.filter((p) => p.slot !== "GK");
   if (outfield.length === 0) return players[0];
