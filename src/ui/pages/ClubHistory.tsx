@@ -425,6 +425,13 @@ export function ClubHistory() {
                 playersByPid={playersByPid}
               />
             </div>
+            <div className="col-md-4">
+              <HonourList
+                title="Golden Boy"
+                honours={history.goldenBoyWinners}
+                playersByPid={playersByPid}
+              />
+            </div>
             {/* The Americas' own honours, only for a club that has won one: four
                 empty cards on every European club would read as a promise. */}
             {history.americasPlayerOfYearWinners.length + history.americasTeamOfYearSelections.length

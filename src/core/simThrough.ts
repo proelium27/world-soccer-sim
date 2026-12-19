@@ -39,7 +39,7 @@ import { playDomesticRound } from "./domesticCup/simCup.js";
 import { dueCupRound, dueCupLeg, cupFinalists, playInDue, playoffDue, koFinalRound } from "./cup/cup.js";
 import { leaguePhaseDue } from "./cup/leaguePhase.js";
 import { playKnockoutLeg, playPlayIn, playLeaguePhaseRound, playPlayoff } from "./cup/simCup.js";
-import { clampBudget, financeScaleFor, domesticCupScaleFor } from "./finance/budget.js";
+import { creditTeam, financeScaleFor, domesticCupScaleFor } from "./finance/budget.js";
 import { initInternationalCampaign } from "./international/index.js";
 import { reviewSeason, tablesByCompetition } from "./manager/index.js";
 import { playPromotionPlayoffs, drawPromotionPlayoffs, promotionPlayoffRoundsLeft } from "./promotionPlayoff.js";
@@ -419,10 +419,12 @@ export function simThrough(
         return prize
           ? {
               ...t,
-              budget: clampBudget(
+              ...creditTeam(
+                t,
                 t.budget + prize,
                 financeScaleFor(league.competitions, t.compId, t.tid, league.meta.userTid, league.difficulty),
-                t.hype,
+                t.tid === league.meta.userTid,
+                "income",
               ),
             }
           : t;

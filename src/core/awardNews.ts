@@ -11,6 +11,7 @@ export type AwardNewsKind =
   | "worldTeamOfYear"
   | "goalkeeperOfYear"
   | "defenderOfYear"
+  | "goldenBoy"
   | "americasPlayerOfYear"
   | "americasTeamOfYear"
   | "americasGoalkeeperOfYear"
@@ -80,6 +81,8 @@ export function seasonAwardNews(entry: SeasonHistoryEntry | null | undefined): A
     if (gk) out.push({ kind: "goalkeeperOfYear", pid: gk.pid, tid: gk.tid ?? clubOf(gk.pid) });
     const def = world.defenderOfYear?.[0];
     if (def) out.push({ kind: "defenderOfYear", pid: def.pid, tid: def.tid ?? clubOf(def.pid) });
+    const boy = world.goldenBoy?.[0];
+    if (boy) out.push({ kind: "goldenBoy", pid: boy.pid, tid: boy.tid ?? clubOf(boy.pid) });
 
     // The Americas' own set, winners only. Absent on a world without the
     // Americas and on seasons played before it existed.
@@ -132,7 +135,7 @@ export function seasonAwardNews(entry: SeasonHistoryEntry | null | undefined): A
  * How far an honour travels, on the same terms as `newsEventScope`.
  *
  * The worldwide awards are world news by definition — one Ballon d'Or winner, one
- * World XI, one Goalkeeper and one Defender of the Year for all 320 clubs.
+ * World XI, one Goalkeeper and one Defender of the Year, one Golden Boy for every club in the world.
  * Everything a single competition hands out is news inside that competition, and
  * so is a Ballon d'Or placing behind the winner: sixteen leagues' Players of the
  * Season would otherwise be sixteen times the honours a reader has any stake in.
@@ -144,6 +147,7 @@ export function awardNewsScope(a: AwardNews): "world" | "league" | "americas" {
     case "worldTeamOfYear":
     case "goalkeeperOfYear":
     case "defenderOfYear":
+    case "goldenBoy":
       return "world";
     // The Americas' honours are news to anyone whose league is in the Americas,
     // and to nobody in Europe beyond the winner's own club and league.

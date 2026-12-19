@@ -5,7 +5,7 @@ import type { TransferWindowKind } from "./window.js";
 import type { Competition } from "../competitions.js";
 import { transferWindowState } from "./window.js";
 import { trueTransferValue, perceivedTransferValue } from "../finance/valuation.js";
-import { clampBudget, financeScaleFor } from "../finance/budget.js";
+import { creditTeam, financeScaleFor } from "../finance/budget.js";
 import { midSeasonWage, remainingSeasonShare } from "../finance/midSeasonWages.js";
 import { dealMatchday } from "../ai/marketRounds.js";
 import { mulberry32 } from "../../engine/rng.js";
@@ -377,14 +377,20 @@ export function executeTransfer(
       // function did before clauses existed and a zero-fee move must not
       // quietly change. The scale is difficulty-aware because the seller is the
       // user himself when he sells.
-      const budget = (t.tid === fromTid || d > 0)
-        ? clampBudget(
-            t.budget + d,
-            financeScaleFor(league.competitions, t.compId, t.tid, league.meta.userTid, league.difficulty),
-            t.hype,
-          )
-        : t.budget + d;
-      return { ...t, roster, budget };
+      // For the USER, a sale fee or a sell-on he is paid is sale money and
+      // skips the ceiling (see capCredit); AI clubs clamp exactly as before.
+      if (t.tid !== fromTid && d <= 0) return { ...t, roster, budget: t.budget + d };
+      return {
+        ...t,
+        roster,
+        ...creditTeam(
+          t,
+          t.budget + d,
+          financeScaleFor(league.competitions, t.compId, t.tid, league.meta.userTid, league.difficulty),
+          t.tid === league.meta.userTid,
+          "sale",
+        ),
+      };
     }),
     transferClauses: [
       ...remaining,

@@ -3960,6 +3960,8 @@ body.nav-drawer-open {
 }
 .fin-meter-fill--warn { background: var(--sg-warn); }
 .fin-meter-fill--over { background: var(--sg-loss); }
+/* Over the savings ceiling from player sales: harmless, so neither good nor bad. */
+.fin-meter-fill--neutral { background: var(--sg-draw); }
 
 /* ---- The money year ------------------------------------------------------
    A vertical timeline: one stage per moment money actually moves, in order,

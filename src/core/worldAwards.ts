@@ -14,6 +14,7 @@ import {
 } from "./awards.js";
 import {
   AWARD_OVR_BASELINE, BALLON_DOR_SHORTLIST, WORLD_POSITION_AWARD_SHORTLIST,
+  GOLDEN_BOY_MAX_AGE, GOLDEN_BOY_SHORTLIST,
   WORLD_AWARD_TROPHY_STRENGTH_FLOOR, WORLD_AWARD_TROPHY_STRENGTH_CAP,
   WORLD_AWARD_CUP_FULL_INVOLVEMENT, WORLD_AWARD_TITLE_FULL_SEASON,
   WORLD_AWARD_DOMESTIC_CUP_FULL_INVOLVEMENT, AMERICAS_ACCOMPLISHMENT_SCALE,
@@ -124,6 +125,18 @@ export interface ContinentalAwards {
 
 /** One completed season's worldwide honors, stored on SeasonHistoryEntry alongside the per-competition ones. */
 export interface WorldAwards extends ContinentalAwards {
+  /**
+   * The Golden Boy: the best under-21 in the world (age `season - born` at most
+   * GOLDEN_BOY_MAX_AGE), ranked on the Ballon d'Or's own score, best first, up
+   * to GOLDEN_BOY_SHORTLIST. World only: the Americas set has no equivalent.
+   *
+   * A purely recorded honour: nothing in the sim reads it (not protected stars,
+   * not the market), so adding it moved no result.
+   *
+   * Optional, on the same terms as `goalkeeperOfYear`: every season played
+   * before it existed stays without one and is never rescored.
+   */
+  goldenBoy?: WorldAwardEntry[];
   /**
    * The Americas' own Player, Team, Goalkeeper and Defender of the Year, judged
    * over the leagues of the Americas alone and on the same formula as the
@@ -569,6 +582,53 @@ function positionAward(
     .map((x) => x.parts);
 }
 
+/**
+ * The Ballon d'Or ranking over one pool: a full season's worth of appearances
+ * is the bar, but if nobody in the pool clears it, everyone who played is
+ * considered rather than leaving the award vacant. Shared with the Golden Boy,
+ * which is this exact ranking over the under-21s.
+ */
+function rankPlayerOfYear(
+  entries: Entry[],
+  scoring: Scoring,
+  minAppearances: number,
+  shortlist: number,
+): WorldAwardEntry[] {
+  const qualified = entries.filter((e) => e.stats.appearances >= minAppearances);
+  const pool = qualified.length > 0 ? qualified : entries;
+  return pool
+    .map((e) => ({ entry: e, parts: ballonDOrParts(e, scoring) }))
+    // Ties break on end product, then pid — the same order the per-competition
+    // Player of the Season uses, so both awards resolve a dead heat identically.
+    .sort((a, b) => {
+      if (b.parts.score !== a.parts.score) return b.parts.score - a.parts.score;
+      const ga = b.entry.stats.goals + b.entry.stats.assists
+        - (a.entry.stats.goals + a.entry.stats.assists);
+      return ga !== 0 ? ga : a.parts.pid - b.parts.pid;
+    })
+    .slice(0, shortlist)
+    .map((x) => x.parts);
+}
+
+/** Under 21 for the Golden Boy: the age the game showed him all season. See GOLDEN_BOY_MAX_AGE. */
+export function goldenBoyEligible(player: { born: number }, season: number): boolean {
+  return season - player.born <= GOLDEN_BOY_MAX_AGE;
+}
+
+/**
+ * The Golden Boy's appearance bar: the usual one, unless no under-21 in the
+ * world reaches it (a God Mode bar raised past what youngsters play), in which
+ * case half the games of the busiest youngster. NOT the Ballon d'Or's "everyone
+ * who played" fallback: nothing in `potyScore` scales with games played, so
+ * over a pool this small that fallback hands a world award to a one-game cameo
+ * with a big match rating.
+ */
+function goldenBoyBar(young: Entry[], minAppearances: number): number {
+  let most = 0;
+  for (const e of young) most = Math.max(most, e.stats.appearances);
+  return most >= minAppearances ? minAppearances : Math.ceil(most / 2);
+}
+
 function pickWorldTeam(
   entries: Entry[],
   parts: Map<number, WorldAwardEntry>,
@@ -666,6 +726,7 @@ export function computeWorldAwards(
       worldTeamOfYear: TOTS_SLOTS.map(() => null),
       goalkeeperOfYear: [],
       defenderOfYear: [],
+      goldenBoy: [],
     };
   }
 
@@ -674,10 +735,21 @@ export function computeWorldAwards(
 
   // The world's awards: every league at once, a case made in the Americas at a
   // discount.
-  const world = rankHonours(entries, {
+  const worldScoring: Scoring = {
     ...shared,
     scale: (e) => (e.region === "americas" ? americasScale : 1),
-  });
+  };
+  const honours = rankHonours(entries, worldScoring);
+  // The Golden Boy: the Ballon d'Or's own ranking over the world's under-21s,
+  // on the world's scale. Run after rankHonours, which has just written each
+  // entry's world league-strength correction, so a young player's league is
+  // measured against the whole world exactly as it is for the Ballon d'Or
+  // (the strength pool is everyone, not just the youngsters).
+  const young = entries.filter((e) => goldenBoyEligible(e.player, season));
+  const world: WorldAwards = {
+    ...honours,
+    goldenBoy: rankPlayerOfYear(young, worldScoring, goldenBoyBar(young, formula.minAppearances), GOLDEN_BOY_SHORTLIST),
+  };
 
   // The Americas' own: its leagues alone, measured against each other, so the
   // league-strength correction is recomputed over that pool and nobody is
@@ -705,23 +777,8 @@ function rankHonours(entries: Entry[], scoring: Scoring): ContinentalAwards {
   }
   const minAppearances = formula.minAppearances;
 
-  // Ballon d'Or: a full season's worth of appearances is the bar, but if a world
-  // is small or short enough that nobody clears it, everyone who played is
-  // considered rather than leaving the award vacant.
-  const qualified = entries.filter((e) => e.stats.appearances >= minAppearances);
-  const pool = qualified.length > 0 ? qualified : entries;
-  const ranked = pool
-    .map((e) => ({ entry: e, parts: ballonDOrParts(e, scoring) }))
-    // Ties break on end product, then pid — the same order the per-competition
-    // Player of the Season uses, so both awards resolve a dead heat identically.
-    .sort((a, b) => {
-      if (b.parts.score !== a.parts.score) return b.parts.score - a.parts.score;
-      const ga = b.entry.stats.goals + b.entry.stats.assists
-        - (a.entry.stats.goals + a.entry.stats.assists);
-      return ga !== 0 ? ga : a.parts.pid - b.parts.pid;
-    })
-    .slice(0, BALLON_DOR_SHORTLIST)
-    .map((x) => x.parts);
+  // Ballon d'Or: see rankPlayerOfYear for the appearance bar and its fallback.
+  const ranked = rankPlayerOfYear(entries, scoring, minAppearances, BALLON_DOR_SHORTLIST);
 
   // One defensive-aware pass over the world, feeding three awards: the World
   // XI's eleven slots and the two position trophies. Scoring them off the same
