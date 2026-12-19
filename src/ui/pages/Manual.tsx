@@ -2487,15 +2487,14 @@ export function Manual() {
             <li><strong>Winter</strong>. Matchdays 18&ndash;22 (mid-December to late January). Matchday 22 is <strong>deadline day</strong>, and simming to matchday 21 lands you on it with the window still open.</li>
           </ul>
           <p>
-            <strong>The AI clubs keep trading while a window is open.</strong> Besides the big
+            <strong>The AI clubs keep trading while a window is open.</strong> On top of the big
             summer market in the offseason, the AI clubs do business with each other before every
-            matchday the window is open during the season: matchdays 1&ndash;4 in August and
-            18&ndash;22 in winter. Each club takes its turn as a seller on one of those days, and
-            deadline day gets twice the usual number of sellers, so there&apos;s a late flurry. The
-            deals show up in the News Feed on the day they happened and in the window&apos;s list on
-            the Transfers page, so you can watch a rival strengthen and still react before the
-            window shuts. Each club&apos;s limit of 3 buys and 3 sells covers the whole window,
-            not each day.
+            matchday a window is open during the season: matchdays 1 to 4 in August and 18 to 22 in
+            winter. Each club gets one of those days to sell on, and deadline day gets twice as
+            many sellers as the others, so it&apos;s usually the busiest day. The deals appear in
+            the News Feed on the day they happened and in the window&apos;s list on the Transfers
+            page. If a rival strengthens early in the window, you still have time to respond.
+            Each club&apos;s limit of 3 buys and 3 sells covers the whole window, not each day.
           </p>
           <p>
             <strong>A player only moves once per window.</strong> Once a club has bought him he's
@@ -2988,12 +2987,11 @@ export function Manual() {
             start. Whatever's left is genuinely yours to spend, on transfer fees, mid-season
             signings, and scouting. Because wages are paid up front, a player who changes clubs
             during the season brings the rest of his season&apos;s wages with him: the buying club
-            pays his salary for the matchdays still to play (about half of it in the winter window,
-            from 55% on matchday 18 down to 45% on deadline day, and nearly all of it in August), on
-            top of any fee, and the selling club gets that same amount back. Your loans work the
-            same way, with the parent club getting the share back. So on every transfer, yours or
-            the AI&apos;s, each club pays for exactly the matchdays a player spends with it. A
-            free-agent signing during the season still charges his full season salary up front.
+            pays his salary for the matchdays left to play on top of any fee, and the selling club
+            gets that amount back. In the winter window that&apos;s 55% of a season&apos;s salary
+            on matchday 18, falling to 45% on deadline day; in August it&apos;s nearly all of it.
+            Loans work the same way, with the parent club getting the share back. A free-agent
+            signing during the season still charges his full season salary up front.
           </p>
           <p>At season's end, the settlement adds and subtracts the rest:</p>
           <ul>
