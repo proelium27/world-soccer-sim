@@ -178,3 +178,60 @@ The user path isn't measurably worse. **The best squad in the world finishes in 
 - 4 seeds × 15 seasons. Real saves run 75-100 seasons, and the flattening trend had not levelled off by season 15. Late-save numbers are likely worse than the pooled ones here.
 - Real-world numbers marked *(memory)* weren't checked against a database in this run. The champions, title counts and Golden Boot clubs are well-known facts. "Pre-season favourite" is my judgement.
 - The parity split is one seed (10 seasons). Its direction is consistent with the 4-seed spread trend, but the exact per-third numbers will wobble.
+
+---
+
+## Addendum: why club reputation isn't keeping big clubs big (plan only)
+
+*Asked after the report above: you built club reputation and stature to keep big clubs big, so where does that chain break? Measured 2026-12-19, 2 seeds × 15 seasons, all-AI world, Big 5 top flights. Script: `scripts/realismReputationProbe.ts`. Outputs: `docs/realism-audit-data/reputation-seed{1,2}.txt` and `afford-seed1.txt`.*
+
+The chain is **reputation → money → winning the best players → squad → results**. Each link, measured:
+
+| Link | Holds? | Evidence (seed 1 / seed 2) |
+|---|---|---|
+| 1. Big clubs keep their reputation | **Yes** | The clubs that started top-3 by squad are still a mean 2nd in reputation after 15 seasons (rep ~78 vs league mean ~62). The reputation system works. |
+| 2. Reputation earns money | **No (the main break)** | Revenue: top-reputation third £111-113M vs bottom third £101M, only ~10% more. Wages: £36-38M vs £19M. So after wages the top third has **no more money**: preseason budget £147-149M vs £138-144M. Reputation vs budget rank correlation averages **0.0** over all seasons (it's **−0.99** at generation: big clubs start poorer). By squad, the *middle* third is richest (£148-156M vs top £138-139M). |
+| 3. Money and reputation win the best players | **Partly** | Top-3-reputation clubs are net importers of 85+ OVR players (+172 / +143 over 15 seasons). But so are 4th-6th (+63 / +143) and mid-table (+91 / +87); only the bottom half exports. When a star moves *within* a league, the buyer is the better-known club only 58-62% of the time. |
+| 4. The squad stays on top | **No** | The founding top 3's squad rank slides **2.0 → 7.7 / 10.2** by season 15, and 4-5 of the 15 have been relegated by then. Reputation vs squad rank correlation falls from 1.00 to 0.35-0.40. |
+
+### Where it breaks, with code
+
+- **Reputation is not in revenue at all.** `seasonRevenue` (`src/core/finance/budget.ts:177-186`) is `BASE_SEASON_BUDGET × league scale` (the same £88M for every club in a league, line 180), plus prize money for finishing position, plus hype. Reputation only enters `clubWealth` (`src/core/ai/clubContext.ts:197`). That is a number that *players* read to judge a club's appeal; no club ever receives it as money. Meanwhile a strong squad's higher wages come straight out of its budget (`chargeSeasonStart`), so being good makes a club poorer. Money does bind: an 88-90 OVR star costs about £69M (fee plus a season's wages). That's above the whole median top-flight budget at generation (£56M) and about half of it later (~£145M). The AI starts marking a player down at 35% of budget (`AI_AFFORD_FREE_FRACTION`).
+- **The AI values a star more the WORSE its own team is.** `needMultiplier` (`src/core/ai/evaluate.ts:110`) multiplies a player's value by `1 + 0.03 × (his OVR − the buyer's weakest starter at that position)`. Take a 90 OVR striker:
+  - A top club whose weakest striker is 86 values him ×1.12.
+  - A mid-table club whose weakest is 78 values him ×1.36, about 20% more.
+
+  Deals then execute biggest surplus first (`src/core/ai/transferMarket.ts:268`). So the weaker club with the bigger upgrade usually gets there first. The player's say (`moveAppealBetween`, stature) only *vetoes* a clear step down; it never lets him pick the biggest club among those bidding.
+- **The top keeps losing value to aging** (−0.93 OVR a year from development for the top third vs −0.14 for the bottom, first report). With no money edge and no first pick of stars, the big clubs can't buy enough to replace it.
+
+So reputation is doing its own job: it persists, and it makes players willing to come. The problem is that **nothing turns it into money or into first pick**.
+
+### The fix: extend reputation/stature, in three parts
+
+| Part | What changes | Expected effect | Risk | Effort |
+|---|---|---|---|---|
+| **R1. Reputation earns money** (do first) | Add a commercial-income term to `seasonRevenue` that scales with reputation on the world scale it already uses, never ranked within a league (that's the rule the stature ledger entry records). Rough size: enough that a rep-80 club out-earns a rep-50 club in the same league by clearly more than the ~£20M wage gap, e.g. £40-60M a year at league scale 1. Also let reputation lift `budgetCap`, which today rises only with hype. | Top clubs can afford and keep stars. This fixes the money break directly. On its own it won't stop mid clubs out-bidding them (see R3). | **Solvency and the ladder.** More money at big clubs means more buying from weak leagues. That should *help* weak-league receipts, but it widens the country ladder (Stage 2 already pushed BIG4→Serbia to ~12.4). Low-reputation weak-league clubs earn relatively less. Needs `weakLeaguesAudit` (20 × 4, both sides, pooled) + `marketRealismAudit`. No new rng draws. | Low-medium (one formula, a constant or two, plus audits) |
+| **R2. A squad level the club defends** | Each AI club gets a target squad strength from its stature/reputation (for example its country's band, placed by reputation). In `needMultiplier`, measure a player's upgrade against what the club *should* field, not just its weakest starter, and raise ambition when the squad sits below target. A famous club with an aging XI then shops for stars at their full value. | Removes the "weaker club values him more" bias for clubs below their stature. Directly counters the aging drain at the top. | **Market realism and volume.** It changes who buys whom everywhere. Watch moves to a weaker squad (the ledger tracks 5-8%) and total market volume, which the weak leagues live on. Dynasty audits: `weakLeaguesAudit`, `marketRealismAudit`, `slotChurnAudit`. | Medium-high |
+| **R3. The player picks the biggest club in a bidding war** | When several AI clubs clear a player's asking price in a window, he joins the one he rates highest (stature appeal), not whichever offer has the biggest surplus. The game already works this way for free agents and for the user (`transfers/playerChoice.ts`, `freeAgencyMatch.ts`); this applies it to AI-to-AI deals. | Big clubs win most head-to-head chases for stars, the way they do in real life. | **RNG-safe:** every jitter draw happens while candidates are assembled, before any deal executes, so regrouping the execution order adds no draws. Market realism changes (stars flow up harder), so it needs the same audits as R2. Keep the fee as it is, so finance isn't touched. | Medium |
+
+**Order:** R1 + R3 first. They're the smallest changes that make reputation pay and give big clubs first pick. Then re-measure with `realismAudit.ts` and `realismReputationProbe.ts`, and add R2 only if the founding big clubs still slide.
+
+**Targets to measure against (Big 5, seasons 10-15):**
+- The founding top 3 still have a mean squad rank of about 3 or better.
+- The #1-#5 squad gap is at least 3 OVR.
+- The best squad wins the title 45-60% of the time.
+- At most ~4.5 different champions per decade.
+
+### Is the sd floor (1B) also needed?
+
+**Not at first, but keep it ready.** The amplifier only bites when a league flattens. If R1-R3 bring back superclubs, the league's spread stays wide and the top club's z-score climbs back toward the 2.5-3 a real champion needs (`realismCeilingProbe.ts`). Re-measure the "rank correlation with the engine's own strength" line in `realismAudit.ts`:
+- If it still decays (0.80 → 0.6), add the floor.
+- Leagues the fix won't reach (low-reputation weak leagues, lower divisions) will still flatten, so the floor may be wanted there anyway.
+- It's a cheap, separate change with its own gates (M1 table spread, cups, internationals).
+
+### Caveats
+
+- 2 seeds. Both agree on every link above.
+- A "star" here is OVR 85+, which is a good Big 5 starter rather than world class, so the counts are large. The direction of flow is the finding, not the counts.
+- Moves into clubs that were promoted that summer show up as "outside Big 5 top flight", because the probe buckets by pre-season division.
+- Effects are estimates, not measurements: nothing here was built.

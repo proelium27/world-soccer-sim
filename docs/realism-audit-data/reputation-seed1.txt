@@ -1,0 +1,53 @@
+seed 1, 15 seasons, Big 5 top flights, all-AI world. Star = OVR >= 85.
+
+1. PERSISTENCE (clubs that were top-3 by squad in season 1)
+  season  1: still in top flight 15/15  mean rep 75.7 (league mean 63.1)  mean rep rank 2.1  mean squad rank 2.0  mean stature rank 2.1
+  season  3: still in top flight 15/15  mean rep 77.3 (league mean 63.5)  mean rep rank 2.1  mean squad rank 2.7  mean stature rank 2.3
+  season  5: still in top flight 15/15  mean rep 78.5 (league mean 62.8)  mean rep rank 2.1  mean squad rank 3.2  mean stature rank 2.9
+  season  8: still in top flight 15/15  mean rep 78.9 (league mean 62.9)  mean rep rank 2.4  mean squad rank 5.7  mean stature rank 3.9
+  season 11: still in top flight 14/15  mean rep 78.8 (league mean 63.0)  mean rep rank 2.4  mean squad rank 6.6  mean stature rank 3.6
+  season 15: still in top flight 11/15  mean rep 77.6 (league mean 62.1)  mean rep rank 2.4  mean squad rank 7.7  mean stature rank 3.8
+  within-league rank correlations, averaged (season 1 -> last):
+    reputation vs squad      1.00 -> 0.35  (all-season mean 0.65)
+    reputation vs budget     -0.99 -> -0.30  (all-season mean -0.05)
+    squad vs budget          -0.99 -> -0.34  (all-season mean -0.15)
+    squad vs wage bill       0.99 -> 0.77  (all-season mean 0.87)
+    reputation vs revenue    0.86 -> 0.01  (all-season mean 0.42)
+    stature vs squad         1.00 -> 0.78  (all-season mean 0.89)
+
+2. MONEY by reputation third within league (all seasons, £M)
+  top-rep third    rep 75.1  revenue 111.3  wages 36.0  budget(preseason, after wages) 147.4  squad 82.0  finish 7.7
+  middle-rep third rep 63.2  revenue 105.5  wages 27.3  budget(preseason, after wages) 150.3  squad 79.9  finish 9.7
+  bottom-rep third rep 50.6  revenue 101.5  wages 18.6  budget(preseason, after wages) 143.8  squad 77.0  finish 13.0
+  top-squad third    rep 70.7  revenue 114.7  wages 37.3  budget 138.0
+  middle-squad third rep 63.6  revenue 104.3  wages 27.0  budget 156.2
+  bottom-squad third rep 54.4  revenue 99.5  wages 17.6  budget 146.2
+
+3. PULL: 2685 star moves (OVR >= 85, loans incl.: 155)
+  outside Big5 T1 -> rep bottom half       296
+  rep bottom half -> rep bottom half       227
+  rep bottom half -> outside Big5 T1       193
+  outside Big5 T1 -> rep 7-mid             109
+  rep bottom half -> rep 7-mid             109
+  rep bottom half -> rep top-3             106
+  rep bottom half -> rep 4-6               92
+  outside Big5 T1 -> rep top-3             91
+  outside Big5 T1 -> rep 4-6               86
+  rep 7-mid -> rep bottom half             71
+  rep 4-6 -> rep bottom half               52
+  rep 7-mid -> outside Big5 T1             48
+  rep 4-6 -> rep top-3                     48
+  rep top-3 -> rep top-3                   48
+  rep 7-mid -> rep top-3                   43
+  rep 4-6 -> outside Big5 T1               42
+  rep 4-6 -> rep 7-mid                     40
+  rep 7-mid -> rep 7-mid                   37
+  rep top-3 -> rep 4-6                     35
+  rep top-3 -> rep bottom half             32
+  rep 7-mid -> rep 4-6                     32
+  rep top-3 -> rep 7-mid                   27
+  rep 4-6 -> rep 4-6                       26
+  rep top-3 -> outside Big5 T1             22
+  net star flow by reputation bucket: rep 4-6 +63, rep top-3 +172, rep bottom half -49, rep 7-mid +91
+  same-league star moves: 512; buyer has higher reputation in 297, higher squad in 315
+  where Big 5 stars went when they left the Big 5 top flights: Brazil T2 2, Spain T3 1, Germany T3 1, Italy T3 2, France T2 1, Netherlands T1 7, Italy T2 2, Argentina T1 5, Greece T2 1, Scotland T1 1, Portugal T3 1, England T3 1, Belgium T1 4, Brazil T1 14, Portugal T1 5, Greece T1 2, Italy T1 80, Spain T2 2, Germany T1 41, France T1 20, Spain T1 38, England T1 66, Serbia T1 1, United States T1 2, England T2 1, Portugal T2 1, Mexico T1 1, Turkey T2 1, Argentina T2 1
