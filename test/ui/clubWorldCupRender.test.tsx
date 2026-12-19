@@ -50,13 +50,22 @@ describe("Club World Cup page render", () => {
     expect(html).toContain("Group A");
     expect(html).toContain("Group H");
     expect(html).toContain("Play group matchday 1");
+    // Every group lists its games by matchday before a ball is kicked, as
+    // fixtures with a "v" rather than a score.
+    expect(html.match(/Matchday 1</g)?.length).toBe(8);
+    expect(html).toContain("Matchday 3");
+    expect(html).toContain("cwc-fixture-score");
     expect(html).toContain("Who qualified");
   });
 
   it("renders part-way through and finished editions", () => {
     let partly = drawn;
     for (let i = 0; i < 4; i++) partly = playClubWorldCupStage(partly, base.teams, base.players, base.lid);
-    expect(render({ ...base, season: 3, phase: "offseason", clubWorldCup: partly })).toContain("Play the quarter-finals");
+    const partlyHtml = render({ ...base, season: 3, phase: "offseason", clubWorldCup: partly });
+    expect(partlyHtml).toContain("Play the quarter-finals");
+    // A played group game shows its score in the fixture list.
+    const m = partly.matches[0];
+    expect(partlyHtml).toContain(`${m.homeGoals}–${m.awayGoals}`);
 
     const done = archiveClubWorldCup(playClubWorldCupThrough(drawn, base.teams, base.players, base.lid), base.players);
     const html = render({ ...base, season: 4, clubWorldCup: null, clubWorldCupHistory: [done] });

@@ -4404,3 +4404,30 @@ body.nav-drawer-open {
     width: 7rem;
   }
 }
+/* Club World Cup group fixtures: home club right-aligned against the score,
+   away club left, each name truncating on a phone. */
+.cwc-fixtures-md > th {
+  font-size: var(--sg-text-xs);
+  color: var(--sg-text-faint);
+  font-weight: var(--sg-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding-top: 0.6rem;
+}
+.cwc-fixture-home .cup-team {
+  justify-content: flex-end;
+}
+.cwc-fixture-score-col {
+  width: 3.25rem;
+}
+.cwc-fixtures td.cwc-fixture-score {
+  text-align: center;
+  white-space: nowrap;
+}
+/* On a phone the crests go from the fixture rows (the table above still has
+   them) so the club names get the width. */
+@media (max-width: 767.98px) {
+  .cwc-fixtures .cup-team > :first-child {
+    display: none;
+  }
+}

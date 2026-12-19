@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { Fragment, useMemo, useState, type ReactNode } from "react";
 import { useLeague } from "../context/LeagueContext.js";
 import { HelpHint } from "../components/HelpHint.js";
 import { ClubCrest } from "../components/ClubCrest.js";
@@ -210,7 +210,7 @@ export function ClubWorldCupPage() {
         <div className="row g-3">
           {cwc.groups.map((_, gi) => {
             const table = cwcGroupTable(cwc, gi);
-            const results = cwc.matches.filter((m) => m.group === gi && m.played);
+            const fixtures = cwc.matches.filter((m) => m.group === gi);
             return (
               <div className="col-12 col-md-6" key={gi}>
                 <div className="small fw-semibold mb-1">{cwcGroupName(gi)}</div>
@@ -237,16 +237,38 @@ export function ClubWorldCupPage() {
                     ))}
                   </tbody>
                 </table>
-                {results.length > 0 && (
-                  <ul className="list-unstyled small text-muted mb-0">
-                    {results.map((m, i) => (
-                      <li key={i}>
-                        {league.teams.find((t) => t.tid === m.home)?.abbrev ?? "?"} {m.homeGoals}–{m.awayGoals}{" "}
-                        {league.teams.find((t) => t.tid === m.away)?.abbrev ?? "?"}
-                      </li>
+                {/* Every group game by matchday, played or not: the score once
+                    it's in, a "v" before then. Your club's games are shaded. */}
+                <table className="table table-sm cwc-fixed-table cwc-fixtures mb-0">
+                  {/* Fixed layout sizes columns off the first row, which is the
+                      colspan matchday label, so the widths are set here. */}
+                  <colgroup>
+                    <col />
+                    <col className="cwc-fixture-score-col" />
+                    <col />
+                  </colgroup>
+                  <tbody>
+                    {[0, 1, 2].map((md) => (
+                      <Fragment key={md}>
+                        <tr className="cwc-fixtures-md">
+                          <th colSpan={3} scope="colgroup">Matchday {md + 1}</th>
+                        </tr>
+                        {fixtures.filter((m) => m.matchday === md).map((m) => (
+                          <tr
+                            key={`${m.home}-${m.away}`}
+                            className={m.home === userTid || m.away === userTid ? "team-highlight" : undefined}
+                          >
+                            <td className="cwc-fixture-home">{teamCell(m.home)}</td>
+                            <td className="cwc-fixture-score stat-num">
+                              {m.played ? `${m.homeGoals}–${m.awayGoals}` : <span className="text-muted">v</span>}
+                            </td>
+                            <td>{teamCell(m.away)}</td>
+                          </tr>
+                        ))}
+                      </Fragment>
                     ))}
-                  </ul>
-                )}
+                  </tbody>
+                </table>
               </div>
             );
           })}
