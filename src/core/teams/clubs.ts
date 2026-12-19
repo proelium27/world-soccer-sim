@@ -1080,6 +1080,13 @@ export interface StoredTeam {
   scoutingPositions?: Position[];
   /** Funds available to spend on wages, transfers, and scouting. */
   budget: number;
+  /**
+   * USER's club only: how much of `budget` above the savings ceiling came from
+   * selling players, which the ceiling may never take back (see `capCredit` in
+   * finance/budget.ts). Absent means 0, which is every AI club and every save
+   * from before it existed, so no migration backfill is needed.
+   */
+  saleSurplus?: number;
   /** Fame/popularity, 0-100; drives a damped ticket/jersey revenue channel. */
   hype: number;
   /**

@@ -94,6 +94,10 @@ function handToAI(team: StoredTeam, players: Player[]): StoredTeam {
     // are visible and editable on the Academy page either way.
     scoutingObserved: {},
     nextScoutingSpend: team.scoutingSpend,
+    // User-only (see capCredit): once the AI runs the club its credits clamp
+    // as any AI club's, so a stale surplus must not protect non-sale money if
+    // a manager later takes the job again.
+    saleSurplus: undefined,
     formation: roster.length > 0 ? chooseBestFormation(roster) : team.formation,
   };
 }

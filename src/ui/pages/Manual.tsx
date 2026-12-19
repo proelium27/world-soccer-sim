@@ -3030,9 +3030,13 @@ export function Manual() {
             savings cap scales with a club's fame: a top-flight club can bank up to{" "}
             <strong>$400M</strong> at full hype, down to <strong>$200M</strong> for a club with no
             fame (lower divisions are capped lower still, reflecting the money gap between them).
-            Spending below your cap is unrestricted, but you can't bank cash past it: money
-            you would have saved above the line is never paid at all rather than carried over, so if
-            you're near the ceiling the page warns you before the next cheque disappears.
+            Spending below your cap is unrestricted, but you can't bank income past it: prize money,
+            hype revenue or your season allocation that would take you above the line is never paid
+            at all rather than carried over, so if you're near the ceiling the page warns you before
+            the next cheque disappears. Selling players is the exception. Transfer fees, loan fees,
+            sell-ons and add-ons from players you sold always arrive in full, even if they take you
+            past your cap, and the cap never takes that money back. It just stops your income from
+            adding to it until you've spent back under the line.
           </p>
         </Section>
 

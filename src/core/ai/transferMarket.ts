@@ -11,7 +11,7 @@ import { keepValueToClub, perceivedValueToClub, hasPositionalGap } from "./evalu
 import { moveAppealBetween, settledMultiplier, joinedSeasons } from "../transfers/playerWill.js";
 import { movedThisWindow } from "../transfers/negotiation.js";
 import { trueTransferValue } from "../finance/valuation.js";
-import { clampBudget, financeScale, financeScaleFor } from "../finance/budget.js";
+import { clampBudget, creditTeam, financeScale, financeScaleFor } from "../finance/budget.js";
 import { tierOf } from "../competitions.js";
 import { keepsDepthFloor } from "../freeAgency.js";
 import { mulberry32 } from "../../engine/rng.js";
@@ -273,6 +273,9 @@ export function runAITransferMarket(
   const roster = new Map(teams.map((t) => [t.tid, [...t.roster]]));
   const budget = new Map(teams.map((t) => [t.tid, t.budget]));
   const hypeByTid = new Map(teams.map((t) => [t.tid, t.hype]));
+  // The user's sale surplus (see capCredit), touched only when a sell-on pays
+  // him; undefined means "never touched", so his team object is left as is.
+  let userSurplus: number | undefined;
   const buys = new Map<number, number>();
   const sells = new Map<number, number>();
   // One move per player per window. Seeded from anything already logged for
@@ -372,11 +375,23 @@ export function runAITransferMarket(
     for (const p of settled.payouts) {
       const beneficiary = teams.find((t) => t.tid === p.toTid);
       if (!beneficiary) continue;
-      budget.set(p.toTid, clampBudget(
-        (budget.get(p.toTid) ?? 0) + p.amount,
+      // A sell-on paid to the USER is sale money and skips the ceiling (see
+      // capCredit); an AI beneficiary is clamped exactly as before.
+      const prev = budget.get(p.toTid) ?? 0;
+      const isUser = p.toTid === userTid;
+      const credited = creditTeam(
+        {
+          budget: prev,
+          hype: hypeByTid.get(p.toTid) ?? 0,
+          saleSurplus: isUser ? (userSurplus ?? beneficiary.saleSurplus) : undefined,
+        },
+        prev + p.amount,
         financeScaleFor(competitions, beneficiary.compId, p.toTid, userTid, clauseCtx?.difficulty),
-        hypeByTid.get(p.toTid) ?? 0,
-      ));
+        isUser,
+        "sale",
+      );
+      budget.set(p.toTid, credited.budget);
+      if (isUser) userSurplus = credited.saleSurplus;
     }
     moved.add(c.pid);
     buys.set(c.buyerTid, (buys.get(c.buyerTid) ?? 0) + 1);
@@ -385,7 +400,12 @@ export function runAITransferMarket(
   }
 
   return {
-    teams: teams.map((t) => ({ ...t, roster: roster.get(t.tid)!, budget: budget.get(t.tid)! })),
+    teams: teams.map((t) => ({
+      ...t,
+      roster: roster.get(t.tid)!,
+      budget: budget.get(t.tid)!,
+      ...(t.tid === userTid && userSurplus !== undefined ? { saleSurplus: userSurplus } : {}),
+    })),
     transfers: [...transfers, ...executed],
     clauses,
   };
