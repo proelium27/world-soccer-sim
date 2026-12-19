@@ -3713,6 +3713,22 @@ export const BALLON_DOR_SHORTLIST = 10;
 export const WORLD_POSITION_AWARD_SHORTLIST = 5;
 
 /**
+ * The Golden Boy: the best player in the world aged UNDER 21, scored exactly
+ * like the Ballon d'Or (same `potyScore` base, same cross-competition terms,
+ * same appearance bar) over the under-21s alone. See `goldenBoy` in
+ * worldAwards.ts.
+ *
+ * **The age is the one the game showed him all season**: `season - born` for
+ * the season being judged, which is what every page displays while that season
+ * is played (ages only tick over when the offseason advances `league.season`).
+ * So a player is eligible when that number is at most this, i.e. 20 or younger.
+ */
+export const GOLDEN_BOY_MAX_AGE = 20;
+
+/** How many players the Golden Boy ranking keeps (the winner plus his shortlist). Same depth as the position awards. */
+export const GOLDEN_BOY_SHORTLIST = 5;
+
+/**
  * How much more everything *outside* a player's own league season counts in the
  * awards scored on `totsScore` — the World Team of the Year, the Goalkeeper of
  * the Year and the Defender of the Year.

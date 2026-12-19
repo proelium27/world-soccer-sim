@@ -21,10 +21,11 @@ export const AWARD_CAREER_LIMIT = 50;
  *
  * Only awards given to *one player for one season* — league titles and cups are
  * team trophies and live on the GOAT and Trophy Cabinet boards instead. `total`
- * is the sum of the other five, which is the default ordering.
+ * is the sum of every individual key (the Golden Boy included, though
+ * the GOAT score leaves it out), which is the default ordering.
  */
 export const AWARD_KEYS = [
-  "total", "ballonDOr", "worldXI", "goalkeeperOfYear", "defenderOfYear",
+  "total", "ballonDOr", "worldXI", "goalkeeperOfYear", "defenderOfYear", "goldenBoy",
   "americasPlayerOfYear", "americasTeamOfYear", "americasGoalkeeperOfYear", "americasDefenderOfYear",
   "playerOfSeason", "goldenBoot", "teamOfSeason",
 ] as const;
@@ -35,7 +36,7 @@ export type AwardKey = typeof AWARD_KEYS[number];
  * ones first, then the three handed out league by league.
  */
 const INDIVIDUAL_KEYS = [
-  "ballonDOr", "worldXI", "goalkeeperOfYear", "defenderOfYear",
+  "ballonDOr", "worldXI", "goalkeeperOfYear", "defenderOfYear", "goldenBoy",
   // The Americas' own set (`WorldAwards.americas`), after the world's.
   "americasPlayerOfYear", "americasTeamOfYear", "americasGoalkeeperOfYear", "americasDefenderOfYear",
   "playerOfSeason", "goldenBoot", "teamOfSeason",
@@ -47,6 +48,8 @@ export interface AwardTally {
   worldXI: number;
   goalkeeperOfYear: number;
   defenderOfYear: number;
+  /** Golden Boy wins (best under-21 in the world). */
+  goldenBoy: number;
   americasPlayerOfYear: number;
   americasTeamOfYear: number;
   americasGoalkeeperOfYear: number;
@@ -60,7 +63,7 @@ export interface AwardTally {
 
 function emptyTally(): AwardTally {
   return {
-    ballonDOr: 0, worldXI: 0, goalkeeperOfYear: 0, defenderOfYear: 0,
+    ballonDOr: 0, worldXI: 0, goalkeeperOfYear: 0, defenderOfYear: 0, goldenBoy: 0,
     americasPlayerOfYear: 0, americasTeamOfYear: 0, americasGoalkeeperOfYear: 0, americasDefenderOfYear: 0,
     playerOfSeason: 0, goldenBoot: 0, teamOfSeason: 0, total: 0,
   };
@@ -284,6 +287,7 @@ export function computeAwardTrivia(league: LeagueStore): AwardTrivia {
   for (const h of league.seasonHistory) {
     for (const e of h.world?.ballonDOr ?? []) note(e.pid);
     for (const pid of h.world?.worldTeamOfYear ?? []) note(pid);
+    note(h.world?.goldenBoy?.[0]?.pid);
     note(h.world?.americas?.ballonDOr?.[0]?.pid);
     for (const pid of h.world?.americas?.worldTeamOfYear ?? []) note(pid);
     note(h.world?.americas?.goalkeeperOfYear?.[0]?.pid);
@@ -443,6 +447,10 @@ export function computeAwardTrivia(league: LeagueStore): AwardTrivia {
       credit(pid, h.season, "worldXI");
       select(pid, h.season, slot, "worldXI");
     });
+    // The Golden Boy, winner only. Its entry carries the club like the Ballon
+    // d'Or's does.
+    const goldenBoy = h.world?.goldenBoy?.[0];
+    if (goldenBoy) credit(goldenBoy.pid, h.season, "goldenBoy", goldenBoy.tid);
     // The Americas' own honours, winners only, credited to club and country the
     // same way. Their entries carry the club like the Ballon d'Or's do.
     const americas = h.world?.americas;
@@ -534,8 +542,10 @@ export function computeAwardTrivia(league: LeagueStore): AwardTrivia {
     const tally = emptyTally();
     if (h) {
       for (const key of INDIVIDUAL_KEYS) {
-        tally[key] = h[key];
-        tally.total += h[key];
+        // Optional on PlayerHonours (goldenBoy), so a missing count is zero.
+        const n = h[key] ?? 0;
+        tally[key] = n;
+        tally.total += n;
       }
     }
     if (tally.total === 0 && b.shortlists === 0) continue;

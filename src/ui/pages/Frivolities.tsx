@@ -186,6 +186,7 @@ const AWARD_LABELS: Record<AwardKey, string> = {
   worldXI: "World XI",
   goalkeeperOfYear: "Goalkeeper of the Year",
   defenderOfYear: "Defender of the Year",
+  goldenBoy: "Golden Boy",
   americasPlayerOfYear: "Americas Player of the Year",
   americasTeamOfYear: "Americas Team of the Year",
   americasGoalkeeperOfYear: "Americas Goalkeeper of the Year",
@@ -202,6 +203,7 @@ const AWARD_SHORT: Record<AwardKey, string> = {
   worldXI: "World XI",
   goalkeeperOfYear: "Keeper",
   defenderOfYear: "Defender",
+  goldenBoy: "Golden Boy",
   americasPlayerOfYear: "Am POTY",
   americasTeamOfYear: "Am XI",
   americasGoalkeeperOfYear: "Am Keeper",
@@ -219,7 +221,7 @@ const AWARD_SHORT: Record<AwardKey, string> = {
  * number one place along.
  */
 const TALLY_COLUMNS: AwardKey[] = [
-  "ballonDOr", "worldXI", "goalkeeperOfYear", "defenderOfYear",
+  "ballonDOr", "worldXI", "goalkeeperOfYear", "defenderOfYear", "goldenBoy",
   "americasPlayerOfYear", "americasTeamOfYear", "americasGoalkeeperOfYear", "americasDefenderOfYear",
   "playerOfSeason", "goldenBoot", "teamOfSeason", "total",
 ];
@@ -446,7 +448,7 @@ export function AwardsTab() {
         <Col wide>
           <Panel
             title="Most decorated careers"
-            note="Pick an award to rank by. The Ballon d'Or, the World XI and the Goalkeeper and Defender of the Year are worldwide; Player of the Season, the Golden Boot and the Team of the Season are won league by league."
+            note="Pick an award to rank by. The Ballon d'Or, the World XI, the Goalkeeper and Defender of the Year and the Golden Boy (best under-21) are worldwide; Player of the Season, the Golden Boot and the Team of the Season are won league by league."
           >
             <div className="mb-3">
               <select
@@ -610,14 +612,15 @@ export function AwardsTab() {
       </Row>
 
       <Row>
-        <Col>
+        <Col wide>
+          {/* Full width: a column per award (13 of them) doesn't fit half a page. */}
           <Panel
             title="Awards by club"
             note="Credited to the club he was at that season, not the one he plays for now."
           >
             <RankTable
               rows={trivia.clubs}
-              headers={["Club", "BdO", "World XI", "POTS", "Boot", "TOTS", "Total"]}
+              headers={["Club", ...TALLY_COLUMNS.map((k) => AWARD_SHORT[k])]}
               render={(r: ClubAwardRow) => [
                 <ClubCell tid={r.tid} />,
                 ...tallyCells(r, "total"),
@@ -626,11 +629,11 @@ export function AwardsTab() {
             />
           </Panel>
         </Col>
-        <Col>
+        <Col wide>
           <Panel title="Awards by country" note="Where the winners were born, wherever they play.">
             <RankTable
               rows={trivia.nations}
-              headers={["Country", "BdO", "World XI", "POTS", "Boot", "TOTS", "Total"]}
+              headers={["Country", ...TALLY_COLUMNS.map((k) => AWARD_SHORT[k])]}
               render={(r: NationAwardRow) => [
                 <span className="d-inline-flex align-items-center gap-1">
                   <Flag nationality={r.nationality} tip={false} />

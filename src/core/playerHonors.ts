@@ -36,6 +36,8 @@ export interface PlayerHonors {
   goalkeeperOfYear: number[];
   /** Seasons he was named the best defender in the world. */
   defenderOfYear: number[];
+  /** Seasons he won the Golden Boy (best under-21 in the world). */
+  goldenBoy: number[];
   /** Seasons he won the Americas' own Player of the Year. */
   americasPlayerOfYear: number[];
   /** Seasons he made the Americas Team of the Year. */
@@ -153,6 +155,7 @@ function honorsOf(
   const worldTeamOfYear: number[] = [];
   const goalkeeperOfYear: number[] = [];
   const defenderOfYear: number[] = [];
+  const goldenBoy: number[] = [];
   const americasPlayerOfYear: number[] = [];
   const americasTeamOfYear: number[] = [];
   const americasGoalkeeperOfYear: number[] = [];
@@ -223,6 +226,7 @@ function honorsOf(
     // no record of them and is never rescored (see WorldAwards).
     if (entry.world?.goalkeeperOfYear?.[0]?.pid === pid) goalkeeperOfYear.push(entry.season);
     if (entry.world?.defenderOfYear?.[0]?.pid === pid) defenderOfYear.push(entry.season);
+    if (entry.world?.goldenBoy?.[0]?.pid === pid) goldenBoy.push(entry.season);
     // The Americas' own set, on the same terms: winners only, absent before it existed.
     const americas = entry.world?.americas;
     if (americas?.ballonDOr[0]?.pid === pid) americasPlayerOfYear.push(entry.season);
@@ -245,6 +249,7 @@ function honorsOf(
     worldTeamOfYear,
     goalkeeperOfYear,
     defenderOfYear,
+    goldenBoy,
     americasPlayerOfYear,
     americasTeamOfYear,
     americasGoalkeeperOfYear,
@@ -267,6 +272,7 @@ function honorsOf(
       worldTeamOfYear.length > 0 ||
       goalkeeperOfYear.length > 0 ||
       defenderOfYear.length > 0 ||
+      goldenBoy.length > 0 ||
       americasPlayerOfYear.length > 0 ||
       americasTeamOfYear.length > 0 ||
       americasGoalkeeperOfYear.length > 0 ||
