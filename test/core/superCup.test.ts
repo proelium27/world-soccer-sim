@@ -187,6 +187,41 @@ describe("playSuperCups", () => {
   });
 });
 
+describe("a worldwide super cup with a contestant outside the top flight", () => {
+  /**
+   * Regression for the Dashboard sitting on "Play the champions cups" all season.
+   *
+   * A second-division domestic cup winner qualifies for the continental
+   * competitions, so the Shield, the Cup or the Americas Cup can be won by a club
+   * that starts the next season below the top flight (and a holder can also be
+   * relegated that summer). The worldwide pool used to be every tier-1 club
+   * only, so that club had no match data, the tie was silently skipped, and
+   * `superCupsPending` stayed true forever.
+   */
+  const league = makeLeague(0, 1);
+  const compById = new Map(league.competitions.map((c) => [c.id, c]));
+  const topFlight = league.teams.find((t) => compById.get(t.compId)?.tier === 1)!;
+  const lowerDivision = league.teams.find((t) => (compById.get(t.compId)?.tier ?? 1) > 1)!;
+
+  it("still plays the match, so nothing is left pending", () => {
+    for (const competition of ["continental", "intercontinental"] as const) {
+      const tie: SuperCupTie = {
+        competition,
+        season: 2,
+        name: CONTINENTAL_SUPER_CUP_NAME,
+        teams: [topFlight.tid, lowerDivision.tid],
+        routes: ["continental-cup", "continental-shield"],
+        tie: null,
+      };
+      const played = playSuperCups(
+        [tie], league.competitions, league.teams, league.players, league.lid,
+      );
+      expect(superCupsPending(played)).toBe(false);
+      expect([topFlight.tid, lowerDivision.tid]).toContain(superCupChampion(played[0]));
+    }
+  });
+});
+
 describe("the offseason seeds, plays and archives them", () => {
   /**
    * The pipeline end to end, against a real world rather than a hand-built

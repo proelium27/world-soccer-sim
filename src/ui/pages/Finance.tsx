@@ -6,7 +6,7 @@ import { usePlayerMap } from "../usePlayerMap.js";
 import { HelpHint } from "../components/HelpHint.js";
 import { computeStandings } from "../../core/standings.js";
 import {
-  seasonRevenue, wageBill, financeScaleFor, budgetCap, settleSeasonEnd, chargeSeasonStart,
+  seasonRevenue, wageBill, financeScaleFor, budgetCap, settleSeasonEnd, chargeSeasonStart, saleSurplusAfter,
 } from "../../core/finance/budget.js";
 import { seasonPrizeIncome } from "../../core/finance/prizeIncome.js";
 import { ClauseLedger } from "../components/ClauseLedger.js";
@@ -202,10 +202,15 @@ export function Finance() {
   const wages = wageBill([...userTeam.roster, ...userTeam.academyRoster], salaryMap);
 
   // The savings ceiling, surfaced because it is the one mechanic on this page
-  // that DESTROYS money silently: clampBudget caps every credit, so a club
-  // banking past its cap simply never receives the excess and nothing says so.
+  // that can refuse money silently. For the user's club (capCredit) it caps
+  // income only: sale receipts skip it and income never cuts them back down,
+  // so capUsed can read over 100% after a sale.
   const cap = budgetCap(scale, userTeam.hype);
   const capUsed = cap > 0 ? Math.max(0, userTeam.budget) / cap : 0;
+  // Over the line BECAUSE of sales is safe: income can't touch that money. Over
+  // it for any other reason (hype fell and took the ceiling with it, God Mode)
+  // is not: the next credit trims the excess, so that keeps the red warning.
+  const overFromSales = userTeam.budget > cap && userTeam.budget - cap <= (userTeam.saleSurplus ?? 0);
 
   // Mirror of the offseason's own two money events, in the order runOffseason
   // applies them: settleSeasonEnd (prize + hype − scouting), then — after a
@@ -217,14 +222,21 @@ export function Finance() {
   // so over-promised for any club near its cap: it quoted money the offseason
   // was going to destroy on arrival.
   //
+  // Both take the user's sale surplus, so sale money above the line is held
+  // there rather than snapped down (see capCredit).
+  //
   // Both remain estimates. The rank is provisional until the table is final,
   // hype moves between the two steps (so the second clamp really uses a
   // ceiling we can't know yet), and the wage line is next season's roster,
   // after retirements, expiries and youth intake.
   const afterSettlement = settleSeasonEnd(
     userTeam.budget, rank, userTeam.hype, userTeam.scoutingSpend, scale, divisionSize,
+    userTeam.saleSurplus ?? 0,
   );
-  const startNext = chargeSeasonStart(afterSettlement, wages, scale, userTeam.hype);
+  const startNext = chargeSeasonStart(
+    afterSettlement, wages, scale, userTeam.hype,
+    saleSurplusAfter(userTeam.budget, afterSettlement, scale, userTeam.hype, userTeam.saleSurplus, "income"),
+  );
   const rawSettlement =
     userTeam.budget + revenue.successPayout + revenue.hypeRevenue - userTeam.scoutingSpend;
   const rawStart = afterSettlement + revenue.base - wages;
@@ -361,19 +373,23 @@ export function Finance() {
             <div
               className={
                 "fin-meter-fill"
-                + (capUsed >= 1 ? " fin-meter-fill--over" : capUsed >= 0.85 ? " fin-meter-fill--warn" : "")
+                // Over the line from sales costs nothing, so it reads neutral,
+                // not green (good) or red (losing money).
+                + (overFromSales ? " fin-meter-fill--neutral"
+                  : capUsed >= 1 ? " fin-meter-fill--over"
+                  : capUsed >= 0.85 ? " fin-meter-fill--warn" : "")
               }
               style={{ width: `${Math.min(100, Math.max(0, capUsed * 100))}%` }}
             />
           </div>
           <div className="fin-stat-sub">
-            {Math.round(capUsed * 100)}% of a {currency.format(cap)} ceiling
+            {overFromSales
+              ? <>Over your {currency.format(cap)} ceiling, so income won&apos;t add to it</>
+              : <>{Math.round(capUsed * 100)}% of a {currency.format(cap)} ceiling</>}
             <HelpHint>
-              Your club can only bank so much. The ceiling rises with your hype and with how rich
-              your league is, and anything you would have saved above it is never paid at all.
-              It&apos;s destroyed, not carried over. Spending below the line is
-              unrestricted; only hoarding is capped. So if you&apos;re near it, spend the money
-              rather than watch the next prize cheque disappear.
+              You can only bank so much income. The ceiling rises with your hype and your
+              league&apos;s wealth, and income above it is never paid. Money from selling players
+              always arrives in full, even past the line, and is never taken back.
             </HelpHint>
           </div>
         </div>
@@ -553,9 +569,9 @@ export function Finance() {
               <span className="fw-semibold">
                 {currency.format(lostToCeiling)} of this won&apos;t reach you.
               </span>{" "}
-              It would take you over your {currency.format(cap)} savings ceiling, and money above
-              the line is destroyed rather than banked. Spend it before then, or raise the ceiling
-              by raising your hype.
+              It would take you over your {currency.format(cap)} savings ceiling, and income above
+              the line is never paid. Spend it before then, or raise the ceiling by raising your
+              hype. Money from player sales isn&apos;t affected.
             </div>
           )}
         </div>
