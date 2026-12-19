@@ -31,6 +31,13 @@ export interface PlayerHonours {
   goalkeeperOfYear: number;
   /** Defender of the Year wins. */
   defenderOfYear: number;
+  /**
+   * Golden Boy wins (best under-21 in the world). Counted for the awards record
+   * book, but deliberately NOT priced into the GOAT score: it is a youth award,
+   * and the career it announces already earns its GOAT points on its own.
+   * Optional so a PlayerHonours built before it existed still typechecks.
+   */
+  goldenBoy?: number;
   playerOfSeason: number;
   goldenBoot: number;
   teamOfSeason: number;
@@ -74,7 +81,7 @@ export interface AmericasShare {
  */
 export function emptyHonours(): PlayerHonours {
   return {
-    ballonDOr: 0, worldXI: 0, goalkeeperOfYear: 0, defenderOfYear: 0,
+    ballonDOr: 0, worldXI: 0, goalkeeperOfYear: 0, defenderOfYear: 0, goldenBoy: 0,
     playerOfSeason: 0, goldenBoot: 0,
     teamOfSeason: 0, leagueTitles: 0, cupTitles: 0, shieldTitles: 0, americasTitles: 0,
     domesticCupTitles: 0, worldCups: 0,
@@ -217,6 +224,8 @@ export function computeHonours(
     if (bestKeeper) bestKeeper.goalkeeperOfYear += 1;
     const bestDefender = award(h.world?.defenderOfYear?.[0]?.pid, h.season);
     if (bestDefender) bestDefender.defenderOfYear += 1;
+    const goldenBoy = award(h.world?.goldenBoy?.[0]?.pid, h.season);
+    if (goldenBoy) goldenBoy.goldenBoy = (goldenBoy.goldenBoy ?? 0) + 1;
     // A competition is in the Americas when its clubs are. Read off that
     // season's own club-to-competition map, since the awards are keyed by the
     // competition that gave them.

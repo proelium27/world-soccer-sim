@@ -13,7 +13,7 @@ import type { LeagueStore } from "../../core/leagueState.js";
 import { farewellIndex } from "../../core/players/retirements.js";
 import { playerNameIndex } from "../../core/players/playerNames.js";
 import { TOTS_SLOTS } from "../../core/awards.js";
-import { TOTS_KEEPER_SAVE_PCT_BASELINE } from "../../core/constants.js";
+import { GOLDEN_BOY_MAX_AGE, TOTS_KEEPER_SAVE_PCT_BASELINE } from "../../core/constants.js";
 import { TOTS_LAYOUT } from "../pitchLayout.js";
 import { getRatingColor } from "../utils/ratingColor.js";
 import { PlayerRatingsTooltip } from "../components/PlayerRatingsTooltip.js";
@@ -54,6 +54,8 @@ interface AwardSubject {
   ovr: number | undefined;
   /** The club he was at that season, if it's on record. */
   tid: number | undefined;
+  /** Birth season, when a source knows it (the Golden Boy shows his age). */
+  born?: number;
   player: Player | undefined;
   /**
    * Whether there's a profile page behind the name.
@@ -94,6 +96,7 @@ function subjectResolver(
         // supplies the rating he played that season at instead.
         ovr: player.ovr,
         tid: player.stats.find((s) => s.season === season)?.tid,
+        born: player.born,
         player,
         linkable: true,
       };
@@ -122,6 +125,8 @@ function subjectResolver(
           pos: n.pos,
           ovr: undefined,
           tid: undefined,
+          // The name table keeps a real birth season; a farewell row doesn't.
+          born: named.get(pid)?.born,
           player: undefined,
           linkable: false,
         };
@@ -133,6 +138,7 @@ function subjectResolver(
         pos: w.pos,
         ovr: w.ovr,
         tid: w.tid,
+        born: w.born,
         player: undefined,
         linkable: false,
       };
@@ -145,6 +151,7 @@ function subjectResolver(
       pos: archived.pos,
       ovr: line?.ovr ?? archived.finalOvr,
       tid: line?.tid,
+      born: archived.born,
       player: undefined,
       linkable: true,
     };
@@ -344,14 +351,16 @@ function WorldAwardTable({
  * and it isn't.
  */
 interface PositionAwardKind {
-  /** What `breakdown.work` is called for this award. */
-  workLabel: string;
+  /** What `breakdown.work` is called for this award; null leaves the row out (always 0 on a Ballon d'Or-scored entry). */
+  workLabel: string | null;
   /** Four headline figures for the winner's strip. */
   strip: (s: SeasonStats) => { label: string; value: string; sub?: string }[];
   /** The one number the shortlist ranks the award's own work by. */
   keyStat: { label: string; value: (s: SeasonStats) => string };
   /** Keepers almost never score, so their breakdown leaves the row out. */
   showScoring: boolean;
+  /** Show each player's age that season (the Golden Boy, which is decided on it). */
+  showAge?: boolean;
 }
 
 const perGame = (n: number, s: SeasonStats) =>
@@ -396,6 +405,24 @@ const DEFENDER_KIND: PositionAwardKind = {
 };
 
 /**
+ * The Golden Boy: the best under-21 in the world, scored like the Ballon d'Or,
+ * so its breakdown is the Ballon d'Or's (no position work row) and the age is
+ * shown because it is the one thing that sets the award apart.
+ */
+const GOLDEN_BOY_KIND: PositionAwardKind = {
+  workLabel: null,
+  strip: (s) => [
+    { label: "Goals", value: String(s.goals), sub: `${perGame(s.goals, s)} a game` },
+    { label: "Assists", value: String(s.assists), sub: `${perGame(s.assists, s)} a game` },
+    { label: "Appearances", value: String(s.appearances) },
+    { label: "Avg rating", value: s.avgRating.toFixed(2) },
+  ],
+  keyStat: { label: "G+A", value: (s) => String(s.goals + s.assists) },
+  showScoring: true,
+  showAge: true,
+};
+
+/**
  * The rows of a "how he won it" table. With a stored breakdown the league
  * season is split into what the award actually weighs; an entry written before
  * breakdowns existed only knows the coarse split, and says so by having fewer rows.
@@ -408,7 +435,7 @@ function awardParts(
   const rows: { label: string; value: number }[] = [];
   if (e.breakdown) {
     rows.push({ label: "Match rating", value: e.breakdown.rating });
-    rows.push({ label: kind.workLabel, value: e.breakdown.work });
+    if (kind.workLabel !== null) rows.push({ label: kind.workLabel, value: e.breakdown.work });
     if (kind.showScoring) rows.push({ label: "Goals and assists", value: e.breakdown.scoring });
     rows.push({ label: "Quality and league strength", value: e.breakdown.quality });
   } else {
@@ -483,7 +510,10 @@ function PositionAward({
             <div className="d-flex align-items-center gap-2 fs-5 fw-semibold">
               <Flag nationality={subject.nationality} />
               <SubjectName subject={subject} />
-              <span className="text-muted small fw-normal">{subject.pos}</span>
+              <span className="text-muted small fw-normal">
+                {subject.pos}
+                {kind.showAge && subject.born !== undefined ? ` · age ${season - subject.born}` : ""}
+              </span>
             </div>
             <div className="text-muted small mt-1">
               <ClubLink tid={winner.tid} season={season} />
@@ -553,8 +583,10 @@ function PositionAward({
                 <th style={{ width: "2rem" }}>#</th>
                 <th>Player</th>
                 <th className="d-none d-sm-table-cell">Club</th>
+                {kind.showAge && <th className="text-end">Age</th>}
                 <th className="text-end">{kind.keyStat.label}</th>
-                <th className="text-end">Rtg</th>
+                {/* The Age column costs a phone its room, so the rating gives way there. */}
+                <th className={kind.showAge ? "text-end d-none d-sm-table-cell" : "text-end"}>Rtg</th>
                 <th className="text-end">Pts</th>
               </tr>
             </thead>
@@ -574,8 +606,13 @@ function PositionAward({
                       </span>
                     </td>
                     <td className="d-none d-sm-table-cell"><ClubLink tid={e.tid} season={season} /></td>
+                    {kind.showAge && (
+                      <td className="text-end">{who?.born !== undefined ? season - who.born : "—"}</td>
+                    )}
                     <td className="text-end">{s ? kind.keyStat.value(s) : "—"}</td>
-                    <td className="text-end">{s ? s.avgRating.toFixed(2) : "—"}</td>
+                    <td className={kind.showAge ? "text-end d-none d-sm-table-cell" : "text-end"}>
+                      {s ? s.avgRating.toFixed(2) : "—"}
+                    </td>
                     <td className="text-end fw-semibold">{e.score.toFixed(2)}</td>
                   </tr>
                 );
@@ -622,6 +659,9 @@ const WORLD_LABELS: HonoursLabels = {
   empty:
     "No worldwide awards for this season. Saves from before they existed can only reconstruct them for seasons whose players are still around.",
 };
+
+const GOLDEN_BOY_BLURB =
+  `The best player in the world aged ${GOLDEN_BOY_MAX_AGE} or younger, going by the age shown all season. It's the Ballon d'Or's formula run over the under-21s only: match rating, overall, goals and assists on one worldwide scale, with cup runs, trophies and international football on top. Same appearance bar as the Ballon d'Or.`;
 
 const AMERICAS_LABELS: HonoursLabels = {
   playerAward: "Americas Player of the Year",
@@ -707,6 +747,9 @@ export function Awards() {
   // seasons show the Ballon d'Or and the World XI alone (see WorldAwards).
   const bestKeepers = shown.goalkeeperOfYear ?? [];
   const bestDefenders = shown.defenderOfYear ?? [];
+  // World only (the Americas set has no Golden Boy), and empty on every season
+  // played before it existed, which is never rescored.
+  const goldenBoys = shownScope === "world" ? (entry.world?.goldenBoy ?? []) : [];
 
   return (
     <div className="container-fluid p-3">
@@ -714,8 +757,8 @@ export function Awards() {
         Awards
         <HelpHint>
           End-of-season honours. The world awards judge every league at once: the Ballon d'Or for
-          the best player alive, a Goalkeeper and a Defender of the Year, and a World Team of the
-          Year. The league awards pick a Player of the Season, a Golden Boot and a Team of
+          the best player alive, a Goalkeeper and a Defender of the Year, a Golden Boy for the best
+          under-21, and a World Team of the Year. The league awards pick a Player of the Season, a Golden Boot and a Team of
           the Season inside one competition. Use the dropdown to look back at past seasons.
         </HelpHint>
       </h4>
@@ -859,6 +902,20 @@ export function Awards() {
                     blurb={labels.defenderBlurb}
                     entries={bestDefenders}
                     kind={DEFENDER_KIND}
+                    cupLabel={labels.cup}
+                    subjectOf={subjectOf}
+                    leagueName={leagueName}
+                    season={activeSeason}
+                  />
+                </div>
+              )}
+              {goldenBoys.length > 0 && (
+                <div className="col-xl-6">
+                  <PositionAward
+                    title="Golden Boy"
+                    blurb={GOLDEN_BOY_BLURB}
+                    entries={goldenBoys}
+                    kind={GOLDEN_BOY_KIND}
                     cupLabel={labels.cup}
                     subjectOf={subjectOf}
                     leagueName={leagueName}

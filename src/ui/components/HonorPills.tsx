@@ -43,6 +43,7 @@ export function HonorPills({ honors, competitions }: { honors: PlayerHonors; com
       <AwardPill label="World Team of the Year" seasons={honors.worldTeamOfYear} />
       <AwardPill label="Goalkeeper of the Year" seasons={honors.goalkeeperOfYear} />
       <AwardPill label="Defender of the Year" seasons={honors.defenderOfYear} />
+      <AwardPill label="Golden Boy" seasons={honors.goldenBoy} />
       <AwardPill label="Americas Player of the Year" seasons={honors.americasPlayerOfYear} />
       <AwardPill label="Americas Team of the Year" seasons={honors.americasTeamOfYear} />
       <AwardPill label="Americas Goalkeeper of the Year" seasons={honors.americasGoalkeeperOfYear} />
