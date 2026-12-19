@@ -6,7 +6,7 @@ import {
   seasonRevenue, saleSurplusAfter, creditTeam,
 } from "../../../src/core/finance/budget.js";
 import { BASE_SEASON_BUDGET } from "../../../src/core/constants.js";
-import { executeTransfer } from "../../../src/core/transfers/negotiation.js";
+import { acquisitionWageCharge, executeTransfer } from "../../../src/core/transfers/negotiation.js";
 import { executeLoan } from "../../../src/core/loans.js";
 import type { TransferClause } from "../../../src/core/transfers/clauses.js";
 import { switchClub } from "../../../src/core/manager/switchClub.js";
@@ -135,9 +135,11 @@ describe("a sale near the ceiling", () => {
     const pid = teamOf(base, userTid).roster[0];
     const start = capOf(base, userTid) - 1e7;
     const league = withBudget(base, userTid, start);
+    // A mid-season sale also hands back the rest of his season wages, which is sale money too.
+    const refund = acquisitionWageCharge(league, league.players.find((p) => p.pid === pid)!);
     const out = executeTransfer(league, pid, userTid, aiA, fee, 0, league.season, "summer");
-    expect(budgetOf(out, userTid)).toBe(start + fee);
-    expect(teamOf(out, userTid).saleSurplus).toBe(start + fee - capOf(out, userTid));
+    expect(budgetOf(out, userTid)).toBe(start + fee + refund);
+    expect(teamOf(out, userTid).saleSurplus).toBe(start + fee + refund - capOf(out, userTid));
   });
 
   it("still clamps an AI seller exactly as before, and adds no field to it", () => {
@@ -167,10 +169,11 @@ describe("a sale near the ceiling", () => {
   it("pays the user a loan fee in full, and clamps an AI parent as before", () => {
     const userPid = teamOf(base, userTid).roster[0];
     const userStart = capOf(base, userTid);
+    const refund = acquisitionWageCharge(base, base.players.find((p) => p.pid === userPid)!);
     const out = executeLoan(
       withBudget(base, userTid, userStart), userPid, userTid, aiA, 1, 5e6, base.season, "summer",
     );
-    expect(budgetOf(out, userTid)).toBe(userStart + 5e6);
+    expect(budgetOf(out, userTid)).toBe(userStart + 5e6 + refund);
 
     const aiPid = teamOf(base, aiA).roster[0];
     const aiStart = capOf(base, aiA);
