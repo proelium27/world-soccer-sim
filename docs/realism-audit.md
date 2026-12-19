@@ -235,3 +235,27 @@ So reputation is doing its own job: it persists, and it makes players willing to
 - A "star" here is OVR 85+, which is a good Big 5 starter rather than world class, so the counts are large. The direction of flow is the finding, not the counts.
 - Moves into clubs that were promoted that summer show up as "outside Big 5 top flight", because the probe buckets by pre-season division.
 - Effects are estimates, not measurements: nothing here was built.
+
+### Broader options, not tied to reputation
+
+*Added after a follow-up from you: "reputation may not be the answer". The measurements above still explain why today's design fails. These are three genuinely different ways to get dominant clubs.*
+
+What any fix has to beat, from the measurements:
+- Development drags the top third down ~0.9 OVR a season (`realismParityProbe.ts`).
+- Today nothing pushes back: no money edge (the reputation probe), and no first pick of stars (`evaluate.ts:110`, `transferMarket.ts:268`).
+- The engine turns whatever spread is left into results through the per-league z-score (`normalize.ts:33`).
+
+| | **A. Money and choice** (R1 + R3 above) | **B. Club size the AI defends** (new mechanism) | **C. Engine-side only** |
+|---|---|---|---|
+| Idea | Big clubs earn more and win bidding wars. Dominance *emerges* from the market. | Every club gets a hidden, slow-moving **size** (giant / big / mid / small), set at generation the way `academyBase` is, and drifting over decades with results (reputation can be what drifts it, or it can replace reputation). Each AI club holds a **target squad strength for its size**. Below target, it values players against the target and spends to get there, and gets income scaled by size. Small clubs sell their stars up. | Leave squads as they are. Make the engine read a strength gap more strongly: an sd floor (1B), or normalize against the world's generation-time spread so a flat league stops amplifying noise. |
+| Expected effect | Partial. Gives the top a ~£40-60M/yr edge and first pick of stars. Whether that outruns the −0.9/yr drain is unproven: the money has to be spent on the right players, and every AI pricing rule still applies. Likely gets the best squad to ~35-45% of titles. | Strong and predictable. The drain is met head-on every window, because a giant below target keeps buying until it isn't. The spread you *tune* (the size bands) is roughly the spread you get. Could reach real-world levels: best squad wins ~55-65%, ~3-4 champions a decade. | Small. It stops late-save upsets getting *worse*, but can't create superclubs: the top club stays ~1.1-1.4 sd clear, about 70-74 expected points. Doesn't fix the core complaint. |
+| Main risk | Solvency and the country ladder: money moves around the world. Market realism. | Market volume and realism (every AI buy decision changes), weak-league receipts (small clubs selling up should *raise* them, which needs checking), and **processions**: giants winning forever. Size has to drift, and the band widths need tuning against churn. | Every result moves. M1 table-spread gate, cups and internationals need re-checking. |
+| RNG order | Safe (no new draws). | Safe if size is derived without the shared rng (hash, as `teamSeasonForm` does) and targets only change how existing candidates are valued. | Safe (no new draws). |
+| Effort | Medium (2 changes + full audits) | High (new persisted field + migrate.ts, AI valuation, income, a size-drift rule, full audits, 2-3 tuning rounds) | Low |
+
+**My pick: B, with A's money side as one of its levers.** It's the only option that counters the measured drain directly instead of hoping a market edge adds up to it. It's also what makes real football look the way it does: a handful of clubs are simply bigger, and they rebuild rather than fade. Concretely:
+- Size sets income (A's R1, keyed to size rather than reputation).
+- Size sets the target the AI defends (R2, made central).
+- The player picks the biggest bidder (R3) comes along cheaply.
+- Reputation can stay as the slow force that moves a club up or down a size class, so a club can still rise or fall over decades.
+- Keep C (the sd floor) in reserve. Add it only if leagues still lose predictability after B.
