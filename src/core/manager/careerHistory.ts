@@ -100,6 +100,12 @@ export interface CareerClubSeason {
    * verdict, so it carries no individual awards.
    */
   provisional: boolean;
+  /**
+   * The provisional season is waiting on the board, which only reviews it once
+   * the promotion and title playoffs are settled. Until then its title,
+   * promotion and verdict are unknown, not "not recorded".
+   */
+  pending: boolean;
 }
 
 export interface CareerClubStint {
@@ -165,8 +171,6 @@ export interface ManagerCareer {
     clubs: number;
     nations: number;
     league: Record6;
-    /** League titles at any level: a second-division title counts, as on the Manager page. */
-    leagueTitles: number;
     trophies: number;
     promotions: number;
     relegations: number;
@@ -271,7 +275,9 @@ function provisionalRecord(league: LeagueStore, tid: number): ClubSeasonRecord |
         && domestic.championTid !== null && domestic.championTid !== tid,
     }
     : null;
-  const champion = verdict ? verdict.titles > 0 : idx === 0;
+  // No verdict yet means the playoffs are still to come, and a title playoff
+  // (not the table) may decide the champion. Nothing is awarded until it's done.
+  const champion = verdict ? verdict.titles > 0 : false;
   const cupRun = run(league.cup);
   const americasRun = run(league.americasCup);
   return {
@@ -360,6 +366,7 @@ function clubCareer(league: LeagueStore): CareerClubStint[] {
         board: log.find((e) => e.season === record.season && e.tid === stint.tid) ?? null,
         trophies: [...clubTrophies(league, record, stint.tid, competitionName), ...supers],
         provisional: false,
+        pending: false,
       });
     }
     // The season just played, during the offseason before the rollover files it.
@@ -380,6 +387,7 @@ function clubCareer(league: LeagueStore): CareerClubStint[] {
           ...supersOf(stint.tid).filter((t) => t.season === provisional.season),
         ],
         provisional: true,
+        pending: !(league.manager.seasonLog ?? []).some((e) => e.season === provisional.season && e.tid === stint.tid),
       });
     }
     // A super cup opens a season, so the current job can hold one before the
@@ -640,10 +648,6 @@ export function computeManagerCareer(league: LeagueStore): ManagerCareer {
       clubs: new Set(league.manager.stints.map((s) => s.tid)).size,
       nations: new Set(league.nationalManager.stints.map((s) => s.nation)).size,
       league: clubStints.reduce((acc, s) => addRecord(acc, s.totals), ZERO),
-      leagueTitles: clubStints.reduce(
-        // League AND division titles, the same thing the Manager page's
-        // Titles column counts (`ManagerStint.titles`).
-        (n, s) => n + s.trophies.filter((t) => t.kind === "league" || t.kind === "division").length, 0),
       trophies: clubTrophyCount,
       promotions: clubStints.reduce((n, s) => n + s.promotions, 0),
       relegations: clubStints.reduce((n, s) => n + s.relegations, 0),

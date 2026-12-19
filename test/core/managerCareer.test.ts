@@ -53,6 +53,10 @@ function log(season: number, tid: number, sacked = false): ManagerSeasonLog {
   };
 }
 
+/** League and division titles in the cabinet, the Manager page's "Titles". */
+const leagueTitles = (c: ReturnType<typeof computeManagerCareer>) =>
+  c.trophies.filter((t) => t.kind === "league" || t.kind === "division").length;
+
 function career(over: Partial<LeagueStore>): ReturnType<typeof computeManagerCareer> {
   return computeManagerCareer({
     ...base,
@@ -106,7 +110,7 @@ describe("manager career: club jobs", () => {
     expect(c.clubStints[1].totals.won).toBe(19);
     expect(c.clubStints[1].trophies.map((t) => t.season)).toEqual([1]);
     expect(c.totals.clubSeasons).toBe(4);
-    expect(c.totals.leagueTitles).toBe(2); // season 1 at USER, season 4 at OTHER
+    expect(leagueTitles(c)).toBe(2); // season 1 at USER, season 4 at OTHER
   });
 
   it("shows the board's verdict where it was logged and nothing where it wasn't", () => {
@@ -314,7 +318,7 @@ describe("manager career: the offseason and titles", () => {
     expect(row.record.row.won).toBe(members.length - 1);
     expect(row.board?.expectedRank).toBe(4);
     expect(row.trophies.map((t) => t.kind)).toContain("league");
-    expect(c.totals.leagueTitles).toBe(1);
+    expect(leagueTitles(c)).toBe(1);
     expect(c.clubStints[0].seasonInProgress).toBe(false);
   });
 
@@ -337,6 +341,22 @@ describe("manager career: the offseason and titles", () => {
     expect(next.startsNextSeason).toBe(true);
     expect(old.seasons.map((x) => [x.season, x.provisional])).toEqual([[S, true]]);
     expect(old.seasons[0].trophies).toEqual([]);
+  });
+
+  it("waits on the playoffs: pending, and no title from the table", () => {
+    const c = career({
+      season: S,
+      phase: "offseason",
+      played: playedWonBy(USER),
+      seasonHistory: [],
+      // Top of the table, but the board hasn't reviewed the season yet.
+      manager: { ...base.manager, stints: [stint(USER, S, null, null)], lastVerdict: null, seasonLog: [] },
+    });
+    const [row] = c.clubStints[0].seasons;
+    expect(row).toMatchObject({ provisional: true, pending: true, board: null });
+    expect(row.record.position).toBe(1);
+    expect(row.record.champion).toBe(false);
+    expect(row.trophies).toEqual([]);
   });
 
   it("adds no provisional row in the regular season", () => {
@@ -362,7 +382,7 @@ describe("manager career: the offseason and titles", () => {
       manager: { ...base.manager, stints: [stint(d2Members[0], 1, null, null)] },
     });
     expect(c.trophies.map((t) => t.kind)).toEqual(["division"]);
-    expect(c.totals.leagueTitles).toBe(1);
+    expect(leagueTitles(c)).toBe(1);
   });
 });
 

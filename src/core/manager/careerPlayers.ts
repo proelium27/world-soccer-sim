@@ -25,6 +25,7 @@ import {
   computeHonours, honourSourcesOf, scorePlayer, emptyHonours, type PlayerHonours,
 } from "../frivolities/goat.js";
 import { computeManagerCareer, stintIndexFor, type CareerTrophy } from "./careerHistory.js";
+import type { CompletedTransfer } from "../transfers/negotiation.js";
 
 /** `${tid}:${season}` for every club-season you ran. */
 export type ManagedSeasons = ReadonlySet<string>;
@@ -58,6 +59,8 @@ export function retireesUnderYou(league: LeagueStore, managed = managedClubSeaso
 }
 
 interface LineTotals {
+  /** Distinct seasons with an appearance in a kept line. */
+  seasons: number;
   apps: number;
   goals: number;
   assists: number;
@@ -66,16 +69,19 @@ interface LineTotals {
 
 /** One player's stat lines summed over the club-seasons `keep` accepts. */
 function sumLines(rows: readonly SeasonStats[], keep: (tid: number, season: number) => boolean): LineTotals {
-  const t: LineTotals = { apps: 0, goals: 0, assists: 0, ratingSum: 0 };
+  const t: LineTotals = { seasons: 0, apps: 0, goals: 0, assists: 0, ratingSum: 0 };
+  const seasons = new Set<number>();
   for (const row of rows) {
     for (const line of clubLines(row)) {
       if (!keep(line.tid, line.season)) continue;
+      if (line.appearances > 0) seasons.add(line.season);
       t.apps += line.appearances;
       t.goals += line.goals;
       t.assists += line.assists;
       t.ratingSum += line.ratingSum;
     }
   }
+  t.seasons = seasons.size;
   return t;
 }
 
@@ -112,11 +118,52 @@ export interface PlayerUnderYou {
   goat: number;
 }
 
-interface Scored {
+interface Narrowed {
   career: CareerRow;
   narrowed: CareerRow;
+  /** Seasons he spent at one club only (no mid-season move). */
+  whole: ReadonlySet<number>;
+}
+
+interface Scored extends Narrowed {
   goat: number;
   honours: PlayerHonours;
+}
+
+/**
+ * His season lines split by club, so a mid-season mover is scored at the club
+ * he actually played for. `CareerRow.seasons` carries one line per season under
+ * the club he FINISHED at, with the whole season's appearances, which would
+ * drop a January sale and hand a January signing a full season.
+ *
+ * A season shared between two clubs still has to go to one of them for GOAT,
+ * because the formula counts seasons, not games: it counts for the club he
+ * played most of it for (its line keeps his appearances), and stays on the
+ * other club's line as squad membership with 0 appearances. Without stat lines
+ * (a retiree whose lines were never kept) the summary lines are all there is.
+ */
+function splitCareer(career: CareerRow, rows: readonly SeasonStats[] | undefined): {
+  career: CareerRow;
+  whole: Set<number>;
+} {
+  if (!rows) return { career, whole: new Set(career.seasons.map((s) => s.season)) };
+  const ovrIn = new Map(career.seasons.map((s) => [s.season, s.ovr]));
+  const seasons: CareerRow["seasons"] = [];
+  const whole = new Set<number>();
+  for (const row of rows) {
+    const ovr = ovrIn.get(row.season) ?? career.peakOvr;
+    const lines = clubLines(row);
+    if (lines.length <= 1) {
+      whole.add(row.season);
+      seasons.push({ season: row.season, tid: row.tid, ovr, apps: row.appearances });
+      continue;
+    }
+    for (const line of lines) {
+      const most = line.appearances * 2 > row.appearances;
+      seasons.push({ season: row.season, tid: line.tid, ovr, apps: most ? line.appearances : 0 });
+    }
+  }
+  return { career: { ...career, seasons }, whole };
 }
 
 /**
@@ -124,9 +171,14 @@ interface Scored {
  * must hold each pid at most once; the award scope is that narrowed career's
  * own seasons, so an award won elsewhere can't follow him here.
  */
-function scoreBatch(league: LeagueStore, batch: { career: CareerRow; narrowed: CareerRow }[]): Scored[] {
+function scoreBatch(league: LeagueStore, batch: Narrowed[]): Scored[] {
   const sources = honourSourcesOf(league);
-  const seasonsOf = new Map(batch.map((b) => [b.career.pid, new Set(b.narrowed.seasons.map((s) => s.season))]));
+  // Awards only follow him from seasons he spent wholly with you: an award is
+  // one per season and can't be split between the two clubs of a January move.
+  const seasonsOf = new Map(batch.map((b) => [
+    b.career.pid,
+    new Set(b.narrowed.seasons.map((s) => s.season).filter((x) => b.whole.has(x))),
+  ]));
   const honours = computeHonours(
     sources,
     batch.map((b) => b.narrowed),
@@ -155,33 +207,48 @@ export function playersUnderYou(
   trophies: readonly CareerTrophy[] = computeManagerCareer(league).trophies,
 ): PlayerUnderYou[] {
   const mine = (tid: number, season: number) => managed.has(key(tid, season));
-  const batch: { career: CareerRow; narrowed: CareerRow }[] = [];
-  for (const career of allCareers(league)) {
-    const narrowed = narrowCareer(career, (s) => mine(s.tid, s.season));
-    if (narrowed) batch.push({ career, narrowed });
-  }
   const linesOf = statLinesOf(league, retireeStats);
+  const batch: Narrowed[] = [];
+  // Players whose only time with you was the short end of a shared season:
+  // their goals and games still count, they just earn no GOAT season.
+  const statsOnly: CareerRow[] = [];
+  for (const raw of allCareers(league)) {
+    const { career, whole } = splitCareer(raw, linesOf(raw.pid));
+    const narrowed = narrowCareer(career, (s) => mine(s.tid, s.season));
+    if (narrowed) batch.push({ career: raw, narrowed, whole });
+    else if (career.seasons.some((s) => mine(s.tid, s.season))) statsOnly.push(raw);
+  }
 
-  return scoreBatch(league, batch)
-    .map(({ career, narrowed, goat }): PlayerUnderYou => {
-      const rows = linesOf(career.pid);
-      const lines = rows ? sumLines(rows, mine) : null;
-      return {
-        pid: career.pid,
-        name: career.name,
-        nationality: career.nationality,
-        pos: career.pos,
-        active: career.active,
-        tid: narrowed.tid ?? career.tid ?? -1,
-        seasons: narrowed.seasonsPlayed,
-        apps: lines?.apps || narrowed.totals.appearances,
-        goals: lines ? lines.goals : null,
-        assists: lines ? lines.assists : null,
-        avgRating: lines && lines.apps > 0 ? lines.ratingSum / lines.apps : null,
-        trophies: trophiesTogether(trophies, narrowed),
-        goat,
-      };
-    })
+  const row = (career: CareerRow, narrowed: CareerRow | null, goat: number): PlayerUnderYou | null => {
+    const rows = linesOf(career.pid);
+    const lines = rows ? sumLines(rows, mine) : null;
+    const apps = lines ? lines.apps : narrowed?.totals.appearances ?? 0;
+    if (apps <= 0) return null;
+    const lastLine = rows
+      ? [...rows].reverse().flatMap((r) => clubLines(r).reverse()).find((l) => l.appearances > 0 && mine(l.tid, l.season))
+      : undefined;
+    return {
+      pid: career.pid,
+      name: career.name,
+      nationality: career.nationality,
+      pos: career.pos,
+      active: career.active,
+      tid: lastLine?.tid ?? narrowed?.tid ?? career.tid ?? -1,
+      seasons: lines ? lines.seasons : narrowed?.seasonsPlayed ?? 0,
+      apps,
+      goals: lines ? lines.goals : null,
+      assists: lines ? lines.assists : null,
+      avgRating: lines && lines.apps > 0 ? lines.ratingSum / lines.apps : null,
+      trophies: narrowed ? trophiesTogether(trophies, narrowed) : 0,
+      goat,
+    };
+  };
+
+  return [
+    ...scoreBatch(league, batch).map(({ career, narrowed, goat }) => row(career, narrowed, goat)),
+    ...statsOnly.map((career) => row(career, null, 0)),
+  ]
+    .filter((r): r is PlayerUnderYou => r !== null)
     .sort((a, b) => b.goat - a.goat || b.apps - a.apps || a.pid - b.pid);
 }
 
@@ -236,16 +303,43 @@ export function signingsUnderYou(
   limit = 5,
 ): SigningsUnderYou {
   const careers = new Map(allCareers(league).map((c) => [c.pid, c]));
-  const signings = league.transfers.filter((t) =>
-    !t.loanSeasons && !t.loanReturn && managed.has(key(t.toTid, t.season)) && careers.has(t.pid));
   const linesOf = statLinesOf(league, retireeStats);
+  const { stints } = league.manager;
+  // A summer buy in the season God Mode handed you the club mid-way through was
+  // made before you arrived. A winter one in that season can't be told apart.
+  const boughtBeforeYou = (t: CompletedTransfer) => {
+    if (t.window !== "summer") return false;
+    const i = stintIndexFor(stints, t.season);
+    return i > 0 && stints[i].startSeason === t.season && stints[i - 1].endSeason === t.season;
+  };
+  const signings = league.transfers
+    .map((t, index) => ({ t, index }))
+    .filter(({ t }) => !t.loanSeasons && !t.loanReturn && managed.has(key(t.toTid, t.season))
+      && careers.has(t.pid) && !boughtBeforeYou(t));
 
-  type Pending = { transfer: (typeof signings)[number]; career: CareerRow; narrowed: CareerRow | null };
-  const pending: Pending[] = signings.map((transfer) => {
-    const career = careers.get(transfer.pid)!;
-    const keep = (tid: number, season: number) =>
-      tid === transfer.toTid && season >= transfer.season && managed.has(key(tid, season));
-    return { transfer, career, narrowed: narrowCareer(career, (s) => keep(s.tid, s.season)) };
+  type Pending = {
+    transfer: CompletedTransfer;
+    career: CareerRow;
+    narrowed: CareerRow | null;
+    whole: Set<number>;
+    keep: (tid: number, season: number) => boolean;
+  };
+  const pending: Pending[] = signings.map(({ t: transfer, index }) => {
+    // His spell ends when he's sold (a loan out isn't a sale). The season he
+    // leaves in still counts, through the club split of that season's lines.
+    const sale = league.transfers.slice(index + 1).find((x) =>
+      x.pid === transfer.pid && x.fromTid === transfer.toTid && !x.loanSeasons && !x.loanReturn);
+    const until = sale ? sale.season : Infinity;
+    const keep = (tid: number, season: number) => tid === transfer.toTid
+      && season >= transfer.season && season <= until && managed.has(key(tid, season));
+    const split = splitCareer(careers.get(transfer.pid)!, linesOf(transfer.pid));
+    return {
+      transfer,
+      career: careers.get(transfer.pid)!,
+      narrowed: narrowCareer(split.career, (s) => keep(s.tid, s.season)),
+      whole: split.whole,
+      keep,
+    };
   });
 
   // Score in batches of distinct pids (a player you signed twice is two signings).
@@ -259,17 +353,15 @@ export function signingsUnderYou(
       if (seen.has(p.career.pid)) later.push(p);
       else { seen.add(p.career.pid); batch.push(p); }
     }
-    const scored = scoreBatch(league, batch.map((p) => ({ career: p.career, narrowed: p.narrowed! })));
+    const scored = scoreBatch(league, batch.map((p) => ({ career: p.career, narrowed: p.narrowed!, whole: p.whole })));
     batch.forEach((p, i) => goatOf.set(p, scored[i].goat));
     left = later;
   }
 
   const rows: SigningUnderYou[] = pending.map((p) => {
     const t = p.transfer;
-    const keep = (tid: number, season: number) =>
-      tid === t.toTid && season >= t.season && managed.has(key(tid, season));
     const lines = linesOf(t.pid);
-    const summed = lines ? sumLines(lines, keep) : null;
+    const summed = lines ? sumLines(lines, p.keep) : null;
     const goat = goatOf.get(p) ?? 0;
     return {
       pid: t.pid,
@@ -282,7 +374,7 @@ export function signingsUnderYou(
       season: t.season,
       fee: t.fee,
       free: t.fee <= 0,
-      apps: summed?.apps || p.narrowed?.totals.appearances || 0,
+      apps: summed ? summed.apps : p.narrowed?.totals.appearances ?? 0,
       goals: summed ? summed.goals : null,
       goat,
       perMillion: goat / Math.max(1, t.fee / 1_000_000),

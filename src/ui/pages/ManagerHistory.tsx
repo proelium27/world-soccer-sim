@@ -95,6 +95,9 @@ const NOT_RECORDED = <span className="text-muted small">Not recorded</span>;
 /** "Board expected" and "Confidence" cells for one club season. */
 function boardCells(s: CareerClubSeason): [ReactNode, ReactNode] {
   if (s.jumped) return [<span className="text-muted">Jumped</span>, null];
+  if (s.pending) {
+    return [<span className="text-muted small" title="The board judges the season once the playoffs are done">Pending</span>, null];
+  }
   if (!s.board) return [NOT_RECORDED, null];
   return [
     <span className="text-nowrap">{ordinal(s.board.expectedRank)} of {s.board.clubs}</span>,
@@ -315,9 +318,11 @@ function TrophyRow({ t }: { t: CareerTrophy }) {
 
 /**
  * The user's own managerial career: every club and country, every completed
- * season, the trophies, and who came calling. Derived from the stints and the
- * world's history (see `core/manager/careerHistory.ts`); the board's
- * expectation and the offers are only known from when they started being kept.
+ * season, the trophies, the best players and signings, and record results.
+ * Derived from the stints and the world's history (see
+ * `core/manager/careerHistory.ts`, `careerPlayers.ts`, `careerResults.ts`);
+ * the board's expectation and individual results are only known from when they
+ * started being kept.
  */
 export function ManagerHistory() {
   const { league } = useLeague();
@@ -333,7 +338,7 @@ export function ManagerHistory() {
   const hasNational = career.nationalStints.length > 0;
   // Any season the game never kept a verdict for gets one page-level line,
   // rather than leaving a column of "Not recorded" unexplained.
-  const unrecorded = career.clubStints.some((j) => j.seasons.some((x) => !x.jumped && !x.board))
+  const unrecorded = career.clubStints.some((j) => j.seasons.some((x) => !x.jumped && !x.pending && !x.board))
     || career.nationalStints.some((j) => j.campaigns.some((x) => !x.jumped && !x.federation));
   const trophies = allTrophies ? career.trophies : career.trophies.slice(0, TROPHIES_SHOWN);
 
@@ -412,19 +417,30 @@ export function ManagerHistory() {
             </>
           )}
 
-          <ul className="nav nav-pills nav-sm mt-4 mb-3">
+          <ul className="nav nav-pills nav-sm mt-4 mb-3 flex-nowrap" style={{ overflowX: "auto" }}>
             {TABS.map(([id, label]) => (
-              <li key={id} className="nav-item">
-                <button className={`nav-link ${tab === id ? "active" : ""}`} onClick={() => setTab(id)}>
+              <li key={id} className="nav-item flex-shrink-0">
+                <button
+                  className={`nav-link text-nowrap px-2 px-sm-3 ${tab === id ? "active" : ""}`}
+                  onClick={() => setTab(id)}
+                >
                   {label}
                 </button>
               </li>
             ))}
           </ul>
 
-          {tab === "players" && <PlayersBoard league={league} />}
+          {tab === "players" && <PlayersBoard league={league} trophies={career.trophies} />}
           {tab === "signings" && <SigningsBoard league={league} />}
-          {tab === "records" && <RecordsBoard records={career.records} best={career.bestPointsSeason} />}
+          {tab === "records" && (
+            <RecordsBoard
+              records={career.records}
+              best={career.bestPointsSeason}
+              firstManagedSeason={career.clubStints.length > 0
+                ? Math.min(...career.clubStints.map((j) => j.stint.startSeason))
+                : null}
+            />
+          )}
 
           {tab === "jobs" && (
           <>

@@ -224,3 +224,82 @@ describe("signings under you", () => {
     expect(flops.map((s) => s.pid)).not.toContain(mid.pid);
   });
 });
+
+describe("mid-season movers", () => {
+  const line = (season: number, tid: number, apps: number, goals = 0) =>
+    ({ ...emptySeasonStats(season, tid), appearances: apps, goals, ratingSum: apps * 7 });
+  /** A season split between two clubs, finishing at `last`. */
+  const split = (season: number, first: [number, number, number], last: [number, number, number]) => row(
+    season, last[0], first[1] + last[1], first[2] + last[2],
+    { stints: [line(season, ...first), line(season, ...last)] },
+  );
+  const full = player(10, 95, [row(2, USER, 30, 5)]);
+  const soldInJanuary = player(11, 95, [split(2, [USER, 15, 8], [OTHER, 15, 1])]);
+  const boughtInJanuary = player(12, 95, [split(2, [OTHER, 20, 9], [USER, 10, 2])]);
+  const mostlyYours = player(13, 95, [split(2, [OTHER, 10, 0], [USER, 20, 3])]);
+  const movers = [full, soldInJanuary, boughtInJanuary, mostlyYours];
+  const league: LeagueStore = {
+    ...base,
+    season: 3,
+    players: [...movers, ...base.players.filter((p) => !movers.some((m) => m.pid === p.pid))],
+    manager: { ...base.manager, stints: [stint(USER, 2, null)] },
+  };
+  const rows = playersUnderYou(league);
+  const of = (p: Player) => rows.find((r) => r.pid === p.pid);
+
+  it("keeps a player you sold in January, counting only his games for you", () => {
+    expect(of(soldInJanuary)).toMatchObject({ apps: 15, goals: 8, seasons: 1, tid: USER });
+  });
+
+  it("counts only a January signing's games for you, and no GOAT season for half of one", () => {
+    expect(of(boughtInJanuary)).toMatchObject({ apps: 10, goals: 2, seasons: 1 });
+    expect(of(boughtInJanuary)!.goat).toBe(0);
+    expect(of(full)!.goat).toBeGreaterThan(0);
+  });
+
+  it("gives a shared season to the club he played most of it for", () => {
+    expect(of(mostlyYours)!.goat).toBeGreaterThan(0);
+    expect(of(mostlyYours)).toMatchObject({ apps: 20, goals: 3 });
+  });
+});
+
+describe("signing spells", () => {
+  const M = 1_000_000;
+  it("ends a signing's spell when you sell him, so a re-signing doesn't double-count", () => {
+    const p = player(20, 95, [row(2, USER, 30, 10), row(3, OTHER, 30, 30), row(4, USER, 30, 4)]);
+    const league: LeagueStore = {
+      ...base,
+      season: 5,
+      players: [p, ...base.players.filter((x) => x.pid !== p.pid)],
+      transfers: [
+        { pid: p.pid, fromTid: OTHER, toTid: USER, fee: 10 * M, season: 2, window: "summer" },
+        { pid: p.pid, fromTid: USER, toTid: OTHER, fee: 12 * M, season: 3, window: "summer" },
+        { pid: p.pid, fromTid: OTHER, toTid: USER, fee: 8 * M, season: 4, window: "summer" },
+      ],
+      manager: { ...base.manager, stints: [stint(USER, 2, null)] },
+    };
+    const { best, flops } = signingsUnderYou(league, new Map(), undefined, 10);
+    const spells = [...best, ...flops].sort((a, b) => a.season - b.season);
+    expect(spells.map((s) => [s.season, s.apps, s.goals])).toEqual([[2, 30, 10], [4, 30, 4]]);
+  });
+
+  it("doesn't credit you a summer buy from before God Mode handed you the club", () => {
+    const summer = player(21, 95, [row(3, OTHER, 30, 10)]);
+    const winter = player(22, 95, [row(3, OTHER, 15, 5)]);
+    const league: LeagueStore = {
+      ...base,
+      season: 4,
+      players: [summer, winter, ...base.players.filter((x) => x.pid !== summer.pid && x.pid !== winter.pid)],
+      transfers: [
+        { pid: summer.pid, fromTid: USER, toTid: OTHER, fee: 10 * M, season: 3, window: "summer" },
+        { pid: winter.pid, fromTid: USER, toTid: OTHER, fee: 10 * M, season: 3, window: "winter" },
+      ],
+      // You left USER and took OTHER mid-way through season 3.
+      manager: { ...base.manager, stints: [stint(USER, 1, 3), stint(OTHER, 3, null)] },
+    };
+    const { best, flops } = signingsUnderYou(league, new Map(), undefined, 10);
+    const pids = [...best, ...flops].map((s) => s.pid);
+    expect(pids).not.toContain(summer.pid);
+    expect(pids).toContain(winter.pid);
+  });
+});

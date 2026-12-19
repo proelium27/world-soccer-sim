@@ -10,7 +10,7 @@ import {
   managedClubSeasons, playersUnderYou, retireesUnderYou, signingsUnderYou,
   type PlayerUnderYou, type SigningUnderYou,
 } from "../../core/manager/careerPlayers.js";
-import type { BestPointsSeason } from "../../core/manager/careerHistory.js";
+import type { BestPointsSeason, CareerTrophy } from "../../core/manager/careerHistory.js";
 import type { CareerRecords, CareerResult, CareerRun } from "../../core/manager/careerResults.js";
 import { loadRetireeCareer } from "../../db/leagueDb.js";
 import { Panel, PlayerCell, ClubCell } from "../components/boards.js";
@@ -20,6 +20,8 @@ import { currency, seasonYear } from "../format.js";
 
 /** Rows drawn at a time; a long career has hundreds of players and flags are heavy. */
 const PLAYERS_PAGE = 50;
+/** The most rows the board will ever draw, whatever "Show more" is pressed. */
+const PLAYERS_MAX = 200;
 
 /**
  * Retirees' goals and ratings live on disk, one row per player, so the boards
@@ -27,13 +29,16 @@ const PLAYERS_PAGE = 50;
  * lines just stays at appearances only.
  */
 function useRetireeStats(league: LeagueStore): { stats: Map<number, SeasonStats[]>; loading: boolean } {
-  const pids = useMemo(() => retireesUnderYou(league), [league]);
+  // Keyed on a string, not the array: every league commit builds a new array,
+  // and re-reading the same retirees from IndexedDB on each one is waste.
+  const key = useMemo(() => `${league.lid}:${retireesUnderYou(league).join(",")}`, [league]);
   const [state, setState] = useState<{ key: string; stats: Map<number, SeasonStats[]> }>({ key: "", stats: new Map() });
-  const key = `${league.lid}:${pids.join(",")}`;
   useEffect(() => {
+    const [lidPart, list] = key.split(":");
+    const pids = list ? list.split(",").map(Number) : [];
     if (pids.length === 0) return;
     let cancelled = false;
-    void Promise.all(pids.map((pid) => loadRetireeCareer(league.lid, pid).catch(() => undefined)))
+    void Promise.all(pids.map((pid) => loadRetireeCareer(Number(lidPart), pid).catch(() => undefined)))
       .then((rows) => {
         if (cancelled) return;
         const stats = new Map<number, SeasonStats[]>();
@@ -41,16 +46,19 @@ function useRetireeStats(league: LeagueStore): { stats: Map<number, SeasonStats[
         setState({ key, stats });
       });
     return () => { cancelled = true; };
-  }, [key, league.lid, pids]);
-  return { stats: state.stats, loading: pids.length > 0 && state.key !== key };
+  }, [key]);
+  return { stats: state.stats, loading: !key.endsWith(":") && state.key !== key };
 }
 
 type PlayerSort = "name" | "pos" | "seasons" | "apps" | "goals" | "assists" | "rating" | "trophies" | "goat";
 
-export function PlayersBoard({ league }: { league: LeagueStore }) {
+export function PlayersBoard({ league, trophies }: { league: LeagueStore; trophies: readonly CareerTrophy[] }) {
   const { stats, loading } = useRetireeStats(league);
   const managed = useMemo(() => managedClubSeasons(league), [league]);
-  const rows = useMemo(() => playersUnderYou(league, stats, managed), [league, stats, managed]);
+  const rows = useMemo(
+    () => playersUnderYou(league, stats, managed, trophies),
+    [league, stats, managed, trophies],
+  );
   const { sort, toggle } = useTableSort<PlayerSort>("goat");
   const [shown, setShown] = useState(PLAYERS_PAGE);
   const sorted = useMemo(() => sortRows(rows, sort, {
@@ -115,10 +123,18 @@ export function PlayersBoard({ league }: { league: LeagueStore }) {
               </tbody>
             </table>
           </div>
-          {rows.length > shown && (
-            <button className="btn btn-link btn-sm px-0" onClick={() => setShown(shown + PLAYERS_PAGE)}>
-              Show {Math.min(PLAYERS_PAGE, rows.length - shown)} more of {rows.length}
+          {rows.length > shown && shown < PLAYERS_MAX && (
+            <button
+              className="btn btn-link btn-sm px-0"
+              onClick={() => setShown(Math.min(PLAYERS_MAX, shown + PLAYERS_PAGE))}
+            >
+              Show {Math.min(PLAYERS_PAGE, rows.length - shown, PLAYERS_MAX - shown)} more of {rows.length}
             </button>
+          )}
+          {shown >= PLAYERS_MAX && rows.length > PLAYERS_MAX && (
+            <p className="text-muted small mt-2 mb-0">
+              That's the top {PLAYERS_MAX} of {rows.length}. Sort by another column to see a different top {PLAYERS_MAX}.
+            </p>
           )}
         </>
       )}
@@ -229,14 +245,19 @@ function RunLine({ label, run, noun }: { label: string; run: CareerRun | null; n
   );
 }
 
-export function RecordsBoard({ records, best }: { records: CareerRecords; best: BestPointsSeason | null }) {
+export function RecordsBoard({ records, best, firstManagedSeason }: {
+  records: CareerRecords;
+  best: BestPointsSeason | null;
+  /** Your first season in charge of a club, so the note only fires when results are missing. */
+  firstManagedSeason: number | null;
+}) {
   return (
     <>
       <p className="text-secondary small">
         League games only.{" "}
         {records.firstSeason === null
           ? "Your results are kept from the season you're playing now on, so this fills in as you go."
-          : records.firstSeason > 1
+          : firstManagedSeason !== null && records.firstSeason > firstManagedSeason
             ? `Your results are kept from ${seasonYear(records.firstSeason)} on, so anything earlier isn't here.`
             : ""}
       </p>
