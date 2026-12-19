@@ -320,8 +320,8 @@ export function simThrough(
       break;
     }
 
-    // In-season AI↔AI market rounds (core/ai/marketRounds.ts): while a window
-    // is open during the season (summer MD1-4, winter MD18-22) the AI market
+    // In-season AI↔AI market rounds (core/ai/marketRounds.ts): while the
+    // winter window is open (MD18-22) the AI market
     // runs before each matchday's games over that day's slice of sellers, so
     // the window's business arrives across its matchdays, with a double share
     // on deadline day. Every due round runs exactly once however the user

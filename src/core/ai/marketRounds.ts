@@ -11,8 +11,7 @@ import type { LeagueStore } from "../leagueState.js";
 /**
  * In-season AI↔AI market rounds.
  *
- * While a window is open during the season (summer: matchdays 1 to
- * SUMMER_WINDOW_CLOSE_MATCHDAY; winter: WINTER_WINDOW_OPEN_MATCHDAY to
+ * While the winter window is open (WINTER_WINDOW_OPEN_MATCHDAY to
  * TRANSFER_DEADLINE_MATCHDAY) the AI market runs once per matchday, before that
  * matchday's games, over a slice of the world's selling clubs. Every AI club is
  * a seller in exactly one round of each window, so the whole window costs about
@@ -22,7 +21,18 @@ import type { LeagueStore } from "../leagueState.js";
  * Deadline day carries a double share of sellers (ROUND_WEIGHT_DEADLINE), which
  * is where the late flurry comes from. The offseason summer market is separate
  * and unchanged: it still runs once, over every seller, inside simOffseason.
+ *
+ * There are no AI rounds in the summer window's in-season days (MD1 to
+ * SUMMER_WINDOW_CLOSE_MATCHDAY). They were tried and dropped: a second summer
+ * market straight after the offseason one moved enough stars to flip the
+ * US→Greece rung of the country ladder (weakLeaguesAudit, 4 seeds pooled:
+ * -1.35 against -0.13 on the merge base). The user can still deal on those
+ * days, and `marketRoundDays("summer")` still defines that window's deadline
+ * day for labelling their deals.
  */
+
+/** The windows whose in-season days carry AI market rounds. */
+export const AI_ROUND_WINDOWS: readonly TransferWindowKind[] = ["winter"];
 
 /** Weight of an ordinary round day in the seller partition. */
 export const ROUND_WEIGHT = 1;
@@ -44,9 +54,8 @@ export function marketRoundDays(window: TransferWindowKind): number[] {
   return days;
 }
 
-/** The in-season window a matchday's round belongs to, or null if none runs that day. */
+/** The in-season window whose AI round runs on a matchday, or null if none runs that day. */
 export function roundWindowOn(matchday: number): TransferWindowKind | null {
-  if (matchday >= 1 && matchday <= SUMMER_WINDOW_CLOSE_MATCHDAY) return "summer";
   if (matchday >= WINTER_WINDOW_OPEN_MATCHDAY && matchday <= TRANSFER_DEADLINE_MATCHDAY) {
     return "winter";
   }
@@ -103,7 +112,7 @@ export function dueRoundDays(
   const current = roundWindowOn(matchday);
   const after = lastRun && lastRun.season === season ? lastRun.matchday : 0;
   const due: number[] = [];
-  for (const window of ["summer", "winter"] as const) {
+  for (const window of AI_ROUND_WINDOWS) {
     const days = marketRoundDays(window);
     if (window !== current && after < days[0]) continue;
     for (const d of days) if (d <= matchday && d > after) due.push(d);

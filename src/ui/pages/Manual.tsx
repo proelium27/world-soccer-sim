@@ -2487,14 +2487,15 @@ export function Manual() {
             <li><strong>Winter</strong>. Matchdays 18&ndash;22 (mid-December to late January). Matchday 22 is <strong>deadline day</strong>, and simming to matchday 21 lands you on it with the window still open.</li>
           </ul>
           <p>
-            <strong>The AI clubs keep trading while a window is open.</strong> On top of the big
-            summer market in the offseason, the AI clubs do business with each other before every
-            matchday a window is open during the season: matchdays 1 to 4 in August and 18 to 22 in
-            winter. Each club gets one of those days to sell on, and deadline day gets twice as
-            many sellers as the others, so it&apos;s usually the busiest day. The deals appear in
-            the News Feed on the day they happened and in the window&apos;s list on the Transfers
-            page. If a rival strengthens early in the window, you still have time to respond.
+            <strong>The AI clubs keep trading through the winter window.</strong> Apart from the
+            big summer market in the offseason, they do business with each other before every
+            winter matchday from 18 to 22. Each club gets one of those days to sell on. Deadline
+            day gets twice as many sellers as the others, so it&apos;s usually the busiest. Their
+            deals show up in the News Feed on the day they happened and in the window&apos;s list
+            on the Transfers page, so if a rival strengthens early in the window, you still have
+            time to respond.
             Each club&apos;s limit of 3 buys and 3 sells covers the whole window, not each day.
+            AI clubs don&apos;t trade with each other on matchdays 1 to 4, but you still can.
           </p>
           <p>
             <strong>A player only moves once per window.</strong> Once a club has bought him he's

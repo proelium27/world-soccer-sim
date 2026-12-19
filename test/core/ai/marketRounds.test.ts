@@ -17,7 +17,7 @@ describe("market round schedule", () => {
     expect(marketRoundDays("winter")[0]).toBe(WINTER_WINDOW_OPEN_MATCHDAY);
     expect(marketRoundDays("winter").at(-1)).toBe(TRANSFER_DEADLINE_MATCHDAY);
     for (let md = 1; md <= SEASON_MATCHDAYS; md++) {
-      const expected = md <= 4 ? "summer" : md >= 18 && md <= 22 ? "winter" : null;
+      const expected = md >= 18 && md <= 22 ? "winter" : null;
       expect(roundWindowOn(md)).toBe(expected);
     }
   });
@@ -60,14 +60,16 @@ describe("market round schedule", () => {
     // Entering the winter window having never run one this season.
     expect(dueRoundDays(20, 2030, { season: 2030, matchday: 4 })).toEqual([18, 19, 20]);
     // A marker left over from last season counts as none.
-    expect(dueRoundDays(2, 2030, { season: 2029, matchday: 22 })).toEqual([1, 2]);
+    expect(dueRoundDays(19, 2030, { season: 2029, matchday: 22 })).toEqual([18, 19]);
+    // No AI rounds in the summer window's in-season days.
+    expect(dueRoundDays(2, 2030, { season: 2029, matchday: 22 })).toEqual([]);
+    expect(dueRoundDays(4, 2030, null)).toEqual([]);
     // An old save whose single winter market already ran is migrated to the
     // deadline marker, so nothing re-runs.
     expect(dueRoundDays(22, 2030, { season: 2030, matchday: 22 })).toEqual([]);
     // Deadline day with no fixtures anywhere: the sim goes 21 -> 23, out of the
     // window, and the round still runs.
     expect(dueRoundDays(23, 2030, { season: 2030, matchday: 21 })).toEqual([22]);
-    expect(dueRoundDays(5, 2030, { season: 2030, matchday: 3 })).toEqual([4]);
     expect(dueRoundDays(30, 2030, { season: 2030, matchday: 22 })).toEqual([]);
     // A window the sim never entered (a save loaded mid-season) isn't replayed.
     expect(dueRoundDays(10, 2030, null)).toEqual([]);

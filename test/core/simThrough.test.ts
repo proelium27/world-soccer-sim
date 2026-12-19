@@ -323,14 +323,14 @@ describe("simThrough", () => {
       .toEqual(whole.teams.map((t) => [t.tid, t.roster, t.budget]));
     expect(whole.aiMarketLastRound).toEqual({ season: store.season, matchday: TRANSFER_DEADLINE_MATCHDAY });
 
-    // Every AI deal from a round carries its round's matchday, inside its window.
+    // Every AI deal from a round carries its round's matchday, inside the winter window.
     const rounds = whole.transfers.filter((t) => t.matchday !== undefined);
     expect(rounds.length).toBeGreaterThan(0);
     for (const t of rounds) {
-      if (t.window === "summer") expect(t.matchday).toBeGreaterThanOrEqual(1);
-      if (t.window === "summer") expect(t.matchday).toBeLessThanOrEqual(4);
-      if (t.window === "winter") expect(t.matchday).toBeGreaterThanOrEqual(18);
-      if (t.window === "winter") expect(t.matchday).toBeLessThanOrEqual(TRANSFER_DEADLINE_MATCHDAY);
+      // No AI rounds in the summer window's in-season days.
+      expect(t.window).toBe("winter");
+      expect(t.matchday).toBeGreaterThanOrEqual(18);
+      expect(t.matchday).toBeLessThanOrEqual(TRANSFER_DEADLINE_MATCHDAY);
       expect(t.fromTid).not.toBe(0);
       expect(t.toTid).not.toBe(0);
     }
