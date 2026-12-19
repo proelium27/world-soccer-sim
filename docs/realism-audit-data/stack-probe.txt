@@ -1,0 +1,14 @@
+seed 1: England top flight, 20 clubs, target = mid-table Tewkesbury
+
+as generated (mid-table club)      power 78 (rank 11, next best 86)  xPts 55.8 (rank 9; league best other 75.8)  comps att 0.51 fin 0.54 def 0.51 gk 0.52 ctl 0.46  off-position starters 1
+OVR-stacked (positions ignored)    power 88 (rank 1, next best 83)  xPts 77.6 (rank 1; league best other 67.4)  comps att 0.66 fin 0.65 def 0.62 gk 0.63 ctl 0.66  off-position starters 1
+   stacked squad positions: GK:1 AM:4 FB:5 CM:4 ST:3 DM:3 W:4 CB:1
+balanced superteam (best per pos)  power 88 (rank 1, next best 83)  xPts 78.7 (rank 1; league best other 69.7)  comps att 0.65 fin 0.64 def 0.64 gk 0.64 ctl 0.65  off-position starters 0
+real power #1 as generated         power 86 (rank 1, next best 86)  xPts 75.8 (rank 1; league best other 74.3)  comps att 0.65 fin 0.62 def 0.61 gk 0.63 ctl 0.62  off-position starters 2
+seed 2: England top flight, 20 clubs, target = mid-table Knaresborough Sentinels
+
+as generated (mid-table club)      power 79 (rank 11, next best 88)  xPts 48.1 (rank 11; league best other 74.6)  comps att 0.52 fin 0.44 def 0.48 gk 0.47 ctl 0.47  off-position starters 1
+OVR-stacked (positions ignored)    power 89 (rank 1, next best 84)  xPts 76.8 (rank 1; league best other 68.0)  comps att 0.63 fin 0.62 def 0.65 gk 0.58 ctl 0.66  off-position starters 1
+   stacked squad positions: GK:1 CB:7 DM:1 CM:5 W:4 ST:3 FB:3 AM:1
+balanced superteam (best per pos)  power 89 (rank 1, next best 85)  xPts 76.8 (rank 1; league best other 69.0)  comps att 0.63 fin 0.64 def 0.64 gk 0.59 ctl 0.65  off-position starters 0
+real power #1 as generated         power 88 (rank 1, next best 87)  xPts 74.6 (rank 1; league best other 71.1)  comps att 0.61 fin 0.61 def 0.64 gk 0.58 ctl 0.62  off-position starters 1

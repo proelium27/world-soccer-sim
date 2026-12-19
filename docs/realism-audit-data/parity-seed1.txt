@@ -1,0 +1,20 @@
+seed 1, 10 seasons, big5 top flights. Mean preseason-to-preseason change in squad power (OVR pts) per club-season:
+tercile            n    dev(aging)   out    youth     in    total | mean age  budget(M)
+1 top third       330     -0.93   -4.78   -0.61   +5.69   -0.62 |   25.5    153.1
+2 middle third    330     -0.59   -7.16   -0.93   +8.35   -0.33 |   25.2    166.9
+3 bottom third    300     -0.14   -9.25   -1.25   +9.72   -0.92 |   25.1    146.3
+
+season 1: Big 5 raw composite sd 0.0515  range 0.1742
+season 2: Big 5 raw composite sd 0.0356  range 0.1197
+season 3: Big 5 raw composite sd 0.0305  range 0.1119
+season 4: Big 5 raw composite sd 0.0284  range 0.1053
+season 5: Big 5 raw composite sd 0.0295  range 0.1105
+season 6: Big 5 raw composite sd 0.0286  range 0.1194
+season 7: Big 5 raw composite sd 0.0289  range 0.1121
+season 8: Big 5 raw composite sd 0.0264  range 0.0967
+season 9: Big 5 raw composite sd 0.0238  range 0.0933
+season 10: Big 5 raw composite sd 0.0226  range 0.0845
+
+World Team of the Year, 110 places: OVR rank at his position among world top-flight regulars median 6, rank>20 22
+  from Big 5 107, club top-4 99, club champion 81, club bottom half 2
+  countries: Italy 28, Spain 35, England 16, Germany 24, France 4, Serbia 2, Netherlands 1

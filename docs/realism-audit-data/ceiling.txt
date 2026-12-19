@@ -1,0 +1,5 @@
+z 1.5 (composite 0.62): mean 73.5 pts/38, p5 61, p95 87
+z 2 (composite 0.66): mean 80.8 pts/38, p5 68, p95 92
+z 3 (composite 0.74): mean 92.3 pts/38, p5 81, p95 102
+z 4.36 (composite 0.85): mean 103.3 pts/38, p5 95, p95 110
+z 5.6 (composite 0.95): mean 109.0 pts/38, p5 103, p95 114
