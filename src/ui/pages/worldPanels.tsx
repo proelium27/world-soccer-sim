@@ -14,7 +14,7 @@ import type { CupState } from "../../core/cup/types.js";
 import type { IntlTournament } from "../../core/international/types.js";
 import { ClubLink } from "../components/ClubLink.js";
 import { MiniBracket, type MiniBracketTie } from "../components/MiniBracket.js";
-import { computePowerRankingSnapshot } from "../../core/teams/powerRanking.js";
+import { livePowerSnapshot } from "../livePowerSnapshot.js";
 import { koRoundsOf, cupRoundName, isCupComplete, cupSplitPlan, hasOpeningStage } from "../../core/cup/cup.js";
 import { leaguePhaseTable } from "../../core/cup/leaguePhase.js";
 import { koRoundName, NationName } from "./nationalTeams/shared.js";
@@ -62,10 +62,10 @@ export function PowerRankingPanel({ league, highlightTid }: {
    */
   highlightTid?: number;
 }) {
-  // Walks every club in the world building team ratings, so it is memoized on
-  // the league object (fresh per commit) rather than recomputed per render.
+  // Walks every club in the world, so it goes through the shared cache (keyed on
+  // teams/players/results, see livePowerSnapshot) and is memoized per commit.
   const rows = useMemo(
-    () => computePowerRankingSnapshot(
+    () => livePowerSnapshot(
       league.teams, league.players, league.played, league.season, 0,
     ).rows.slice(0, POWER_TOP_N),
     [league],

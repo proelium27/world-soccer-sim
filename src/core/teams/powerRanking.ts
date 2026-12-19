@@ -1,7 +1,8 @@
 import type { PlayedMatch } from "../standings.js";
 import type { Player } from "../players/types.js";
 import type { StoredTeam } from "./clubs.js";
-import { computeTeamRating } from "./teamRating.js";
+import { teamRatingFromXI } from "./teamRating.js";
+import { resolveXI } from "../lineup/resolveXI.js";
 import { teamSlots } from "../lineup/formations.js";
 import { engineStrengthByTid } from "./engineStrength.js";
 import {
@@ -130,23 +131,38 @@ export function computePowerRankingSnapshot(
   matchday: number,
 ): PowerRankingSnapshot {
   const playerByPid = new Map(players.map((p) => [p.pid, p]));
+  const xiByTid = new Map<number, Player[]>();
   const withRatings = teams.map((team) => {
     const roster = team.roster
       .map((pid) => playerByPid.get(pid))
       .filter((p): p is Player => p !== undefined);
-    return { team, rating: computeTeamRating(roster, team.starters, teamSlots(team)) };
+    if (roster.length === 0) return { team, rating: { ovr: 0, pot: 0 } };
+    const xi = resolveXI(roster, teamSlots(team), team.starters);
+    xiByTid.set(team.tid, xi);
+    return { team, rating: teamRatingFromXI(roster, xi) };
   });
   const ovrByTid = new Map(withRatings.map(({ team, rating }) => [team.tid, rating.ovr]));
   // Rank on what the match engine plays (the composites of the XI that would
   // take the field today), not on listed OVR: the two drift apart as injuries,
   // bans and out-of-position players pile up, and over a long save as leagues
   // flatten (docs/ledger/match-stats-awards.md, "Power Rankings rank on engine strength").
-  const strengthByTid = engineStrengthByTid(teams, playerByPid, ovrByTid);
+  const strengthByTid = engineStrengthByTid(teams, playerByPid, ovrByTid, xiByTid);
+
+  // Each club's matches, gathered in one pass rather than a scan of the whole
+  // season per club (883 clubs × ~10k matches by the season's end).
+  const matchesByTid = new Map<number, PlayedMatch[]>();
+  for (const m of played) {
+    for (const tid of [m.home, m.away]) {
+      const list = matchesByTid.get(tid);
+      if (list) list.push(m);
+      else matchesByTid.set(tid, [m]);
+    }
+  }
 
   const rows = withRatings
     .map(({ team, rating }): PowerRankingRow => {
       const strength = strengthByTid.get(team.tid) ?? rating.ovr;
-      const form = computeTeamForm(team.tid, strength, played, strengthByTid);
+      const form = computeTeamForm(team.tid, strength, matchesByTid.get(team.tid) ?? [], strengthByTid);
       return {
         tid: team.tid,
         compId: team.compId,

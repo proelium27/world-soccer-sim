@@ -21,13 +21,23 @@ const KEYS = ["attack", "finishing", "defense", "keeping", "control"] as const;
  * together: normalizing these within a competition must reproduce the
  * composites the sim plays with. Pure, no rng.
  */
-export function rawSquadComposites(team: StoredTeam, byPid: Map<number, Player>): Composites | null {
-  const roster = team.roster
+export function rawSquadComposites(
+  team: StoredTeam,
+  byPid: Map<number, Player>,
+  fullRosterXI?: Player[],
+): Composites | null {
+  const all = team.roster
     .map((pid) => byPid.get(pid))
-    .filter((p): p is Player => p !== undefined && !p.injury && !isSuspended(p));
+    .filter((p): p is Player => p !== undefined);
+  const roster = all.filter((p) => !p.injury && !isSuspended(p));
   if (roster.length === 0) return null;
   const slots = teamSlots(team);
-  const xi = resolveXI(roster, slots, team.starters);
+  // With nobody unavailable the pool is the full roster, in the same order, so
+  // an XI already picked from it (the listed-OVR pass) is exactly this one.
+  // Picking the XI is ~90% of the cost of a world-wide pass.
+  const xi = fullRosterXI && roster.length === all.length
+    ? fullRosterXI
+    : resolveXI(roster, slots, team.starters);
   return rollupComposites(withSlots(xi, slots), team.name);
 }
 
@@ -52,16 +62,19 @@ export function rawSquadComposites(team: StoredTeam, byPid: Map<number, Player>)
  * on a familiar scale. A club
  * with nobody fit to play gets the bottom of the scale it is drawn on.
  *
- * `ovrByTid` is the listed squad OVR the scale is anchored to. Pure, no rng.
+ * `ovrByTid` is the listed squad OVR the scale is anchored to.
+ * `fullRosterXIByTid`, if given, is each club's XI already picked from its
+ * whole roster; it is reused for clubs with nobody unavailable. Pure, no rng.
  */
 export function engineStrengthByTid(
   teams: StoredTeam[],
   byPid: Map<number, Player>,
   ovrByTid: Map<number, number>,
+  fullRosterXIByTid?: Map<number, Player[]>,
 ): Map<number, number> {
   const raw = new Map<number, Composites>();
   for (const t of teams) {
-    const c = rawSquadComposites(t, byPid);
+    const c = rawSquadComposites(t, byPid, fullRosterXIByTid?.get(t.tid));
     if (c) raw.set(t.tid, c);
   }
   const out = new Map<number, number>();
@@ -92,7 +105,9 @@ export function engineStrengthByTid(
     const sd = Math.sqrt(vals.reduce((a, b) => a + (b - mean) ** 2, 0) / vals.length);
     return { mean, sd };
   };
-  const ovr = meanSd(teams.map((t) => ovrByTid.get(t.tid) ?? 0));
+  // Anchored on the same clubs the z-scores were taken over (those with anyone
+  // fit to play), so an empty or fully injured squad can't drag the scale.
+  const ovr = meanSd([...raw.keys()].map((tid) => ovrByTid.get(tid) ?? 0));
   const sc = meanSd([...score.values()]);
   const scale = sc.sd > 0 ? ovr.sd / sc.sd : 0;
   let floor = Infinity;

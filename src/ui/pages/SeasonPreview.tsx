@@ -5,7 +5,7 @@ import { usePlayerMap } from "../usePlayerMap.js";
 import { HelpHint, PotHelp } from "../components/HelpHint.js";
 import type { Player } from "../../core/players/types.js";
 import type { StoredTeam } from "../../core/teams/clubs.js";
-import { computePowerRankingSnapshot } from "../../core/teams/powerRanking.js";
+import { livePowerSnapshot, NO_MATCHES } from "../livePowerSnapshot.js";
 import { currency, seasonYear } from "../format.js";
 import { isFreeAgentTid } from "../../core/transfers/negotiation.js";
 import { PlayerRatingsTooltip } from "../components/PlayerRatingsTooltip.js";
@@ -34,12 +34,12 @@ export function SeasonPreview() {
     .sort((a, b) => b.ovr - a.ovr)
     .slice(0, TOP_N);
 
-  // Ranked on Power, the strength the match engine sees, the same number the
-  // Power Rankings page leads with. Before a ball is kicked there is no form, so
-  // Power is that strength alone.
+  // Ranked on the strength the match engine sees, the number the Power
+  // Rankings page starts from. No results are passed, so form never enters,
+  // even if the preview is opened mid-season.
   const teamByTid = new Map(league.teams.map((t) => [t.tid, t]));
-  const topTeams = computePowerRankingSnapshot(
-    league.teams, league.players, league.played, league.season, 0,
+  const topTeams = livePowerSnapshot(
+    league.teams, league.players, NO_MATCHES, league.season,
   ).rows
     .slice(0, TOP_N)
     .map((row) => ({ team: teamByTid.get(row.tid)!, row }));

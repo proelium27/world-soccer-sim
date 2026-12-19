@@ -94,4 +94,15 @@ describe("engineStrengthByTid", () => {
     const after = engineStrengthByTid(bent, byPid, ovr);
     expect(after.get(target.tid)!).toBeLessThan(before.get(target.tid)! - 0.5);
   });
+
+  it("reusing the full-roster XI changes nothing, injured clubs included", () => {
+    const { league, teams, players } = fixture();
+    const hurt = sideline(players, [league.teams[0].roster[0], league.teams[3].roster[2]], "injury");
+    const byPid = new Map(hurt.map((p) => [p.pid, p]));
+    const ovr = ovrMap(teams, byPid);
+    const xiByTid = new Map(teams.map((t) => [
+      t.tid, resolveXI(t.roster.map((pid) => byPid.get(pid)!), teamSlots(t), t.starters),
+    ]));
+    expect(engineStrengthByTid(teams, byPid, ovr, xiByTid)).toEqual(engineStrengthByTid(teams, byPid, ovr));
+  });
 });

@@ -9,10 +9,8 @@ import type { Player } from "../../core/players/types.js";
 import type { StoredTeam } from "../../core/teams/clubs.js";
 import { teamSlots, teamFormation } from "../../core/lineup/formations.js";
 import { resolveXI } from "../../core/lineup/resolveXI.js";
-import {
-  computePowerRankingSnapshot,
-  type PowerRankingSnapshot,
-} from "../../core/teams/powerRanking.js";
+import type { PowerRankingSnapshot } from "../../core/teams/powerRanking.js";
+import { livePowerSnapshot } from "../livePowerSnapshot.js";
 import { layoutSlots } from "../pitchLayout.js";
 import { getRatingColor } from "../utils/ratingColor.js";
 import { formatWeeklyWage, seasonYear } from "../format.js";
@@ -75,7 +73,7 @@ export function PowerRankings() {
   const snapshot = useMemo(() => {
     if (!league) return null;
     if (!isCurrent) return history[viewIndex];
-    return computePowerRankingSnapshot(
+    return livePowerSnapshot(
       league.teams,
       league.players,
       league.played,

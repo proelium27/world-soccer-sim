@@ -14,9 +14,8 @@ import { simThrough } from "../src/core/simThrough.js";
 import { simOffseason } from "../src/core/offseason.js";
 import { SPECTATOR_TID } from "../src/core/spectator.js";
 import { teamSlots } from "../src/core/lineup/formations.js";
-import { resolveXI } from "../src/core/lineup/resolveXI.js";
-import { rollupComposites, withSlots } from "../src/core/composites.js";
 import { computeTeamRating } from "../src/core/teams/teamRating.js";
+import { rawSquadComposites } from "../src/core/teams/engineStrength.js";
 import type { Composites } from "../src/engine/composites.js";
 import type { Player } from "../src/core/players/types.js";
 
@@ -38,9 +37,8 @@ for (let s = 0; s < SEASONS; s++) {
     const roster = t.roster.map((pid) => byPid.get(pid)).filter((p): p is Player => !!p);
     // Unrounded squad OVR, as the page ranks it (rounded ovr + form; preseason form = 0).
     ovr.set(t.tid, computeTeamRating(roster, t.starters, teamSlots(t)).ovr);
-    const avail = roster.filter((p) => !p.injury);
-    const slots = teamSlots(t);
-    raw.set(t.tid, rollupComposites(withSlots(resolveXI(avail, slots, t.starters), slots), t.name));
+    const c = rawSquadComposites(t, byPid);
+    if (c) raw.set(t.tid, c);
   }
   const stats = (tids: number[]) => Object.fromEntries(KEYS.map((k) => {
     const v = tids.map((tid) => raw.get(tid)![k]);
@@ -48,12 +46,12 @@ for (let s = 0; s < SEASONS; s++) {
     const sd = Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length);
     return [k, { m, sd }];
   })) as Record<(typeof KEYS)[number], { m: number; sd: number }>;
-  const world = stats(league.teams.map((t) => t.tid));
+  const world = stats([...raw.keys()]);
   const zOf = (tid: number, st: ReturnType<typeof stats>) =>
     KEYS.map((k) => (st[k].sd === 0 ? 0 : (raw.get(tid)![k] - st[k].m) / st[k].sd));
   const pre = new Map<number, { zL: number[]; zW: number[]; compId: number }>();
   for (const comp of league.competitions) {
-    const tids = league.teams.filter((t) => t.compId === comp.id).map((t) => t.tid);
+    const tids = league.teams.filter((t) => t.compId === comp.id && raw.has(t.tid)).map((t) => t.tid);
     const st = stats(tids);
     for (const tid of tids) pre.set(tid, { zL: zOf(tid, st), zW: zOf(tid, world), compId: comp.id });
   }
