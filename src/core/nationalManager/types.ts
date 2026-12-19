@@ -91,12 +91,6 @@ export interface NationalCampaignLog {
   sacked: boolean;
 }
 
-/** The countries that approached you in one offseason (only logged when any did). */
-export interface NationalOfferLog {
-  season: number;
-  nations: string[];
-}
-
 export interface NationalManagerState {
   /**
    * The country you manage, or null if you don't manage one. Null is an
@@ -131,8 +125,6 @@ export interface NationalManagerState {
   interests?: string[];
   /** Every campaign judged, oldest first. Optional, not backfilled: absent means not recorded. */
   campaignLog?: NationalCampaignLog[];
-  /** Every offseason's approaches, oldest first. Optional, not backfilled. */
-  offerLog?: NationalOfferLog[];
 }
 
 /**

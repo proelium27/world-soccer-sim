@@ -35,6 +35,7 @@ import { currentStint, type ManagerState } from "./types.js";
 import { judgePlayoffSeason } from "./playoffExpectation.js";
 import { judgeContinentalRun, judgeQualification } from "./continentalExpectation.js";
 import { pointsDeductionMap } from "../finance/debt.js";
+import { summarizeResults } from "./careerResults.js";
 
 export * from "./types.js";
 export * from "./expectation.js";
@@ -262,7 +263,7 @@ export function reviewSeason(input: ReviewInput): ManagerReview {
           previousConfidence: manager.confidence,
           confidence: verdict.confidence,
           sacked,
-          offers: offers.map((o) => o.tid),
+          results: summarizeResults(played, userTid),
         },
       ],
     },

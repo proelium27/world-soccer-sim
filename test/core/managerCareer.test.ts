@@ -46,10 +46,10 @@ function stint(tid: number, startSeason: number, endSeason: number | null, endin
   };
 }
 
-function log(season: number, tid: number, offers: number[] = [], sacked = false): ManagerSeasonLog {
+function log(season: number, tid: number, sacked = false): ManagerSeasonLog {
   return {
     season, tid, expectedRank: 4, clubs: members.length,
-    previousConfidence: 60, confidence: 70, sacked, offers,
+    previousConfidence: 60, confidence: 70, sacked,
   };
 }
 
@@ -79,7 +79,7 @@ describe("manager career: club jobs", () => {
     manager: {
       ...base.manager,
       stints: [stint(USER, 1, 3, "left"), stint(OTHER, 4, null, null)],
-      seasonLog: [log(1, USER), log(3, USER, [OTHER, members[2]]), log(4, OTHER)],
+      seasonLog: [log(1, USER), log(3, USER), log(4, OTHER)],
     },
   };
   const c = career(league);
@@ -117,9 +117,10 @@ describe("manager career: club jobs", () => {
     expect(c.firstLoggedSeason).toBe(1);
   });
 
-  it("lists who came calling and which offer you took", () => {
-    expect(c.offers).toHaveLength(1);
-    expect(c.offers[0]).toMatchObject({ season: 3, clubOffers: [OTHER, members[2]], tookClub: OTHER });
+  it("finds your best points-per-game season across seasons", () => {
+    // Seasons 1 (USER) and 4 (OTHER) were both won with 30 points from 10 and
+    // season 2 is jumped; the newest of the tie wins.
+    expect(c.bestPointsSeason).toMatchObject({ season: 4, tid: OTHER, points: 30, played: 10, perGame: 3 });
   });
 
   it("gives a mid-season takeover's season to the new job and says so", () => {
@@ -268,19 +269,6 @@ describe("manager career: review fixes", () => {
     expect(c.trophies).toEqual([]);
   });
 
-  it("marks a country offer taken the season after it arrived, even when more came that summer", () => {
-    const c = career({
-      season: 8,
-      nationalManager: {
-        ...emptyNationalManagerState(),
-        stints: [xStint(6, null, 0)],
-        offerLog: [{ season: 5, nations: ["Xland", "Yland"] }, { season: 6, nations: ["Zland"] }],
-      },
-    });
-    expect(c.offers.find((o) => o.season === 5)?.tookNation).toBe("Xland");
-    expect(c.offers.find((o) => o.season === 6)?.tookNation).toBeNull();
-  });
-
   it("doesn't call a just-finished season in progress during the offseason", () => {
     const c = career({
       season: 6,
@@ -340,7 +328,7 @@ describe("manager career: the offseason and titles", () => {
         ...base.manager,
         stints: [stint(USER, S, S, "sacked"), stint(OTHER, S + 1, null, null)],
         lastVerdict: { ...verdict, titles: 0, finish: members.length, sacked: true },
-        seasonLog: [log(S, USER, [OTHER], true)],
+        seasonLog: [log(S, USER, true)],
       },
     });
     const [next, old] = c.clubStints;
@@ -379,7 +367,7 @@ describe("manager career: the offseason and titles", () => {
 });
 
 describe("manager career: logging", () => {
-  it("logs the club board's verdict and the offers that came with it", () => {
+  it("logs the club board's verdict and the season's results", () => {
     // A single round of results where the user's club beats everyone.
     const played = members.flatMap((home, i) => members.slice(i + 1).map((away) => ({
       home, away,
@@ -399,8 +387,15 @@ describe("manager career: logging", () => {
       season: league.season,
       tid: USER,
       confidence: review.manager.confidence,
-      offers: review.manager.offers.map((o) => o.tid),
     });
+    // Won every game, so the summary is one long unbeaten run and no defeats.
+    expect(entries[0].results).toMatchObject({
+      played: members.length - 1,
+      defeats: [],
+      longestUnbeaten: members.length - 1,
+      longestLosing: 0,
+    });
+    expect(entries[0].results!.wins[0]).toMatchObject({ gf: 2 });
     // A second review of the same season is refused, so nothing is logged twice.
     const again = reviewSeason({
       league: { ...league, manager: review.manager }, teams: league.teams, players: league.players,
@@ -409,7 +404,7 @@ describe("manager career: logging", () => {
     expect(again.manager.seasonLog).toHaveLength(1);
   });
 
-  it("logs each judged national campaign once, and the countries that called", () => {
+  it("logs each judged national campaign once", () => {
     const start = base;
     const drawn = initInternationalCampaign(start.international, start.players, start.season, start.lid);
     const nation = drawn.qualifying!.squads[0].nation;
@@ -426,9 +421,5 @@ describe("manager career: logging", () => {
     expect(twice.nationalManager.campaignLog![0]).toMatchObject({
       season: concluded.season, nation, sacked: false,
     });
-    const offers = twice.nationalManager.offers.map((o) => o.nation);
-    expect(twice.nationalManager.offerLog ?? []).toEqual(
-      offers.length > 0 ? [{ season: concluded.season, nations: offers }] : [],
-    );
   });
 });

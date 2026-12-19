@@ -184,20 +184,6 @@ export function reviewNationalCampaign(league: LeagueStore): LeagueStore {
     interests: after.interests,
   });
 
-  return {
-    ...out,
-    nationalManager: {
-      ...after,
-      offers,
-      ...(offers.length > 0
-        ? {
-          // One entry per summer: a repeated review replaces rather than duplicates.
-          offerLog: [
-            ...(after.offerLog ?? []).filter((e) => e.season !== league.season),
-            { season: league.season, nations: offers.map((o) => o.nation) },
-          ],
-        }
-        : {}),
-    },
-  };
+  return { ...out, nationalManager: { ...after, offers } };
+
 }

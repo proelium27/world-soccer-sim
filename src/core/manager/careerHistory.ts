@@ -7,8 +7,8 @@
  * from `computeClubHistory` (final tables, cup runs, super cups), and each
  * national campaign from the international archives. Only two things could not
  * be derived, because nothing kept them: what the board expected each season and
- * who offered you a job. Those are logged going forward (`ManagerSeasonLog`,
- * `NationalCampaignLog`, `NationalOfferLog`), and a season with no entry is
+ * a season's individual results. Those are logged going forward
+ * (`ManagerSeasonLog`, `NationalCampaignLog`), and a season with no entry is
  * reported as not recorded rather than guessed.
  *
  * Pure and read-only. Not re-exported from `core/manager/index.ts` because it
@@ -16,6 +16,9 @@
  */
 import type { LeagueStore } from "../leagueState.js";
 import { INTL_QUAL_LEGS, INTL_TOURNAMENT_NAME } from "../constants.js";
+import {
+  careerRecords, summarizeResults, type CareerRecords, type TaggedSeasonResults,
+} from "./careerResults.js";
 import { computeClubHistory, type ClubSeasonRecord } from "../clubHistory.js";
 import { computeStandings } from "../standings.js";
 import { competitionSplit, tierOf } from "../competitions.js";
@@ -134,17 +137,15 @@ export interface CareerNationalStint {
   trophies: CareerTrophy[];
 }
 
-/** One offseason's approaches, club and country, where any were recorded. */
-export interface CareerOfferSeason {
+/** Your best season by points per game, across divisions of any size. */
+export interface BestPointsSeason {
   season: number;
-  clubOffers: number[];
-  nationOffers: string[];
-  /** The board sacked you that summer. */
-  sacked: boolean;
-  /** The club offer you accepted, if any. */
-  tookClub: number | null;
-  /** The national offer you accepted, if any. */
-  tookNation: string | null;
+  tid: number;
+  competitionName: string;
+  points: number;
+  played: number;
+  /** Points per game, the only fair comparison across divisions of 10 to 30 clubs. */
+  perGame: number;
 }
 
 export interface ManagerCareer {
@@ -154,7 +155,9 @@ export interface ManagerCareer {
   nationalStints: CareerNationalStint[];
   /** Every trophy, newest first. */
   trophies: CareerTrophy[];
-  offers: CareerOfferSeason[];
+  /** Biggest wins, heaviest defeats and longest runs (league matches). */
+  records: CareerRecords;
+  bestPointsSeason: BestPointsSeason | null;
   /** The first season the board's verdicts were recorded, or null if none yet. */
   firstLoggedSeason: number | null;
   totals: {
@@ -175,7 +178,7 @@ export interface ManagerCareer {
 }
 
 /** The stint that owns a season: the latest one whose range contains it. */
-function stintIndexFor<S extends { startSeason: number; endSeason: number | null }>(
+export function stintIndexFor<S extends { startSeason: number; endSeason: number | null }>(
   stints: S[],
   season: number,
 ): number {
@@ -566,39 +569,48 @@ function nationalCareer(league: LeagueStore): CareerNationalStint[] {
   }).reverse();
 }
 
-function offerHistory(league: LeagueStore): CareerOfferSeason[] {
-  const clubLog = league.manager.seasonLog ?? [];
-  const nationLog = league.nationalManager.offerLog ?? [];
-  const seasons = new Set<number>([
-    ...clubLog.filter((e) => e.offers.length > 0).map((e) => e.season),
-    ...nationLog.map((e) => e.season),
-  ]);
-  const { stints } = league.manager;
-  const national = league.nationalManager.stints;
-  return [...seasons].sort((a, b) => b - a).map((season) => {
-    const club = clubLog.find((e) => e.season === season);
-    const nations = nationLog.find((e) => e.season === season)?.nations ?? [];
-    const clubOffers = club?.offers ?? [];
-    // Club offers are answered before the next season starts (God Mode aside,
-    // a new stint opens at season + 1). Index 0 is the job the save began with.
-    const tookClub = stints.find((s, i) =>
-      i > 0 && (s.startSeason === season + 1 || s.startSeason === season)
-      && clubOffers.includes(s.tid))?.tid ?? null;
-    // Country offers stand until answered, so any later stint at an offered
-    // nation that began before the next batch arrived counts.
-    const nextBatch = nationLog.find((e) => e.season > season)?.season ?? Infinity;
-    const tookNation = national.find((s, i) =>
-      nations.includes(s.nation) && s.startSeason <= nextBatch
-      && (s.startSeason > season || (s.startSeason === season && i > 0)))?.nation ?? null;
-    return {
-      season,
-      clubOffers,
-      nationOffers: nations,
-      sacked: club?.sacked ?? false,
-      tookClub,
-      tookNation,
-    };
-  });
+/**
+ * Every summarised season of league results, oldest first: the board's log for
+ * finished seasons, and the live matches for the one being played (or just
+ * finished, in the offseason). Jumped seasons are left out, as everywhere.
+ */
+function resultSeasons(league: LeagueStore, clubStints: CareerClubStint[]): TaggedSeasonResults[] {
+  const out: TaggedSeasonResults[] = [];
+  for (const job of [...clubStints].reverse()) {
+    for (const s of [...job.seasons].reverse()) {
+      if (s.jumped) continue;
+      const results = s.board?.results
+        ?? (s.provisional ? summarizeResults(league.played, job.stint.tid) : undefined);
+      if (results) out.push({ season: s.season, tid: job.stint.tid, results });
+    }
+    // The season under way, which has no row yet.
+    if (job.seasonInProgress && !(league.aiManagedSeasons ?? []).includes(league.season)) {
+      const results = summarizeResults(league.played, job.stint.tid);
+      if (results.played > 0) out.push({ season: league.season, tid: job.stint.tid, results });
+    }
+  }
+  return out;
+}
+
+function bestPoints(clubStints: CareerClubStint[]): BestPointsSeason | null {
+  let best: BestPointsSeason | null = null;
+  for (const job of clubStints) {
+    for (const s of job.seasons) {
+      if (s.jumped || s.record.row.played === 0) continue;
+      const perGame = s.record.row.points / s.record.row.played;
+      if (best === null || perGame > best.perGame || (perGame === best.perGame && s.season > best.season)) {
+        best = {
+          season: s.season,
+          tid: job.stint.tid,
+          competitionName: s.competitionName,
+          points: s.record.row.points,
+          played: s.record.row.played,
+          perGame,
+        };
+      }
+    }
+  }
+  return best;
 }
 
 export function computeManagerCareer(league: LeagueStore): ManagerCareer {
@@ -620,7 +632,8 @@ export function computeManagerCareer(league: LeagueStore): ManagerCareer {
     clubStints,
     nationalStints,
     trophies,
-    offers: offerHistory(league),
+    records: careerRecords(resultSeasons(league, clubStints)),
+    bestPointsSeason: bestPoints(clubStints),
     firstLoggedSeason: firstLogged,
     totals: {
       clubSeasons: clubStints.reduce((n, s) => n + s.seasons.filter((x) => !x.jumped).length, 0),

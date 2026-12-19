@@ -9,6 +9,7 @@
 import { MANAGER_START_CONFIDENCE } from "../constants.js";
 import { isSpectatorTid } from "../spectator.js";
 import type { SeasonVerdict } from "./confidence.js";
+import type { SeasonResults } from "./careerResults.js";
 
 /**
  * One spell in charge of one club, oldest first. Raw results, not a derived
@@ -87,10 +88,9 @@ export interface ManagerVerdictRecord extends SeasonVerdict {
 }
 
 /**
- * One season's board verdict and the offers that came with it, kept so the
- * Manager History page can say what the board expected and who came calling
- * each summer. `lastVerdict` only ever holds the newest, and the offers list is
- * cleared once answered, so before this existed both were thrown away.
+ * One season's board verdict and your league results, kept for the Manager
+ * History page. `lastVerdict` only ever holds the newest verdict and `played`
+ * is cleared at every rollover, so before this existed both were thrown away.
  *
  * Written by `reviewSeason` alongside `lastVerdict`, so a season the board never
  * judged (a jumped season, a pre-board save) has no entry, and the page reads
@@ -107,8 +107,11 @@ export interface ManagerSeasonLog {
   previousConfidence: number;
   confidence: number;
   sacked: boolean;
-  /** Clubs that offered you a job that summer (tids, possibly empty). */
-  offers: number[];
+  /**
+   * Your league results that season, summarised (see careerResults.ts).
+   * Optional: absent on an entry written before it existed.
+   */
+  results?: SeasonResults;
 }
 
 export interface ManagerState {
