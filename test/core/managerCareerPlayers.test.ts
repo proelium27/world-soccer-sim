@@ -134,6 +134,23 @@ describe("players under you", () => {
     expect(wider).toBeGreaterThan(narrow);
   });
 
+  it("counts trophies from your cabinet in seasons he was in the squad, any division", () => {
+    const d2 = base.competitions.find((c) => c.tier === 2)!;
+    const order = [USER, ...base.teams.filter((t) => t.compId === d2.id && t.tid !== USER).map((t) => t.tid)];
+    const entry = {
+      season: 2,
+      table: order.map((tid, i) => ({
+        tid, played: 10, won: 10 - i, drawn: 0, lost: i, gf: 20, ga: 5, gd: 15, points: 30 - 3 * i,
+      })),
+      teamStats: [], awards: {}, world: { ballonDOr: [], worldTeamOfYear: [] },
+      compsByTid: Object.fromEntries(order.map((tid) => [tid, d2.id])),
+      championTidByCompId: {},
+    } as unknown as LeagueStore["seasonHistory"][number];
+    const won = { ...league, seasonHistory: [entry] };
+    // A Division 2 title in season 2, which he played: one trophy together.
+    expect(playersUnderYou(won).find((p) => p.pid === star.pid)!.trophies).toBe(1);
+  });
+
   it("includes retirees, with goals only when their stat lines are loaded", () => {
     const retired = player(1, 90, [row(2, USER, 20, 6), row(3, OTHER, 20, 9)]);
     const archived = { ...archivePlayer(retired, 3), seasons: [

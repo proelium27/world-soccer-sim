@@ -62,7 +62,9 @@ export function PlayersBoard({ league }: { league: LeagueStore }) {
     assists: (r) => r.assists ?? -1,
     rating: (r) => r.avgRating ?? -1,
     trophies: (r) => r.trophies,
-    goat: (r) => r.goat,
+    // Ties (common low down the pyramid, where only longevity scores) go to
+    // whoever played more for you.
+    goat: (r) => r.goat * 100_000 + r.apps,
   }), [rows, sort]);
 
   return (
@@ -193,12 +195,14 @@ export function SigningsBoard({ league }: { league: LeagueStore }) {
 
 function ResultRow({ r }: { r: CareerResult }) {
   return (
-    <li className="list-group-item d-flex align-items-center gap-2">
-      <span className="fw-semibold" style={{ minWidth: "3rem" }}>{r.gf}-{r.ga}</span>
-      <span className="text-muted small">{r.home ? "vs" : "at"}</span>
-      <span className="flex-grow-1 text-nowrap overflow-hidden"><ClubLink tid={r.opponent} season={r.season} /></span>
-      <span className="text-muted small text-nowrap">
-        {seasonYear(r.season)} <ClubLink tid={r.tid} season={r.season} variant="abbrev" />
+    <li className="list-group-item d-flex align-items-baseline gap-2">
+      <span className="fw-semibold text-nowrap" style={{ minWidth: "2.75rem" }}>{r.gf}-{r.ga}</span>
+      <span className="flex-grow-1">
+        <span className="text-muted small">{r.home ? "vs " : "at "}</span>
+        <ClubLink tid={r.opponent} season={r.season} />
+        <span className="d-block text-muted small">
+          {seasonYear(r.season)}, <ClubLink tid={r.tid} season={r.season} />
+        </span>
       </span>
     </li>
   );
@@ -210,7 +214,7 @@ function RunLine({ label, run, noun }: { label: string; run: CareerRun | null; n
       <div className="text-muted small">{label}</div>
       {run ? (
         <div>
-          <span className="fs-5 fw-semibold">{run.length}</span> {noun}{" "}
+          <span className="fs-5 fw-semibold">{run.length}</span> {run.length === 1 ? noun.replace(/s$/, "") : noun}{" "}
           <span className="text-muted small">
             at <ClubLink tid={run.tid} season={run.toSeason} />,{" "}
             {run.fromSeason === run.toSeason
@@ -237,27 +241,27 @@ export function RecordsBoard({ records, best }: { records: CareerRecords; best: 
             : ""}
       </p>
       <div className="row g-3">
-        <div className="col-md-6 col-xl-3">
+        <div className="col-md-6">
           <Panel title="Biggest wins">
             {records.wins.length === 0
               ? <p className="text-muted small mb-0">No wins on record yet.</p>
               : <ul className="list-group list-group-flush">{records.wins.map((r, i) => <ResultRow key={i} r={r} />)}</ul>}
           </Panel>
         </div>
-        <div className="col-md-6 col-xl-3">
+        <div className="col-md-6">
           <Panel title="Heaviest defeats">
             {records.defeats.length === 0
               ? <p className="text-muted small mb-0">No defeats on record. Long may that last.</p>
               : <ul className="list-group list-group-flush">{records.defeats.map((r, i) => <ResultRow key={i} r={r} />)}</ul>}
           </Panel>
         </div>
-        <div className="col-md-6 col-xl-3">
+        <div className="col-md-6">
           <Panel title="Runs">
             <RunLine label="Longest unbeaten run" run={records.longestUnbeaten} noun="games" />
             <RunLine label="Longest losing run" run={records.longestLosing} noun="games" />
           </Panel>
         </div>
-        <div className="col-md-6 col-xl-3">
+        <div className="col-md-6">
           <Panel title="Best points season" note="Points per game, so divisions of any size compare fairly.">
             {best ? (
               <div>

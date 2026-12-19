@@ -24,7 +24,7 @@ import { narrowCareer } from "../frivolities/clubGoat.js";
 import {
   computeHonours, honourSourcesOf, scorePlayer, emptyHonours, type PlayerHonours,
 } from "../frivolities/goat.js";
-import { stintIndexFor } from "./careerHistory.js";
+import { computeManagerCareer, stintIndexFor, type CareerTrophy } from "./careerHistory.js";
 
 /** `${tid}:${season}` for every club-season you ran. */
 export type ManagedSeasons = ReadonlySet<string>;
@@ -79,8 +79,15 @@ function sumLines(rows: readonly SeasonStats[], keep: (tid: number, season: numb
   return t;
 }
 
-function trophyCount(h: PlayerHonours): number {
-  return h.leagueTitles + h.cupTitles + h.shieldTitles + h.americasTitles + h.domesticCupTitles;
+/**
+ * Trophies he won with you: your own club trophies (the cabinet, so a
+ * second-division title and the season just finished both count) in seasons
+ * he was in that squad. The GOAT honours only credit top-flight titles and
+ * filed seasons, which would show a Division 2 title winner as "0 trophies".
+ */
+function trophiesTogether(trophies: readonly CareerTrophy[], narrowed: CareerRow): number {
+  const squad = new Set(narrowed.seasons.map((s) => key(s.tid, s.season)));
+  return trophies.filter((t) => t.tid !== undefined && squad.has(key(t.tid, t.season))).length;
 }
 
 /** A player's time under you. */
@@ -99,7 +106,7 @@ export interface PlayerUnderYou {
   goals: number | null;
   assists: number | null;
   avgRating: number | null;
-  /** League titles and cups won together. */
+  /** Your club trophies (the cabinet) from seasons he was in that squad. */
   trophies: number;
   /** GOAT points earned under you (the Frivolities formula on these seasons only). */
   goat: number;
@@ -145,6 +152,7 @@ export function playersUnderYou(
   league: LeagueStore,
   retireeStats: ReadonlyMap<number, readonly SeasonStats[]> = new Map(),
   managed: ManagedSeasons = managedClubSeasons(league),
+  trophies: readonly CareerTrophy[] = computeManagerCareer(league).trophies,
 ): PlayerUnderYou[] {
   const mine = (tid: number, season: number) => managed.has(key(tid, season));
   const batch: { career: CareerRow; narrowed: CareerRow }[] = [];
@@ -155,7 +163,7 @@ export function playersUnderYou(
   const linesOf = statLinesOf(league, retireeStats);
 
   return scoreBatch(league, batch)
-    .map(({ career, narrowed, goat, honours }): PlayerUnderYou => {
+    .map(({ career, narrowed, goat }): PlayerUnderYou => {
       const rows = linesOf(career.pid);
       const lines = rows ? sumLines(rows, mine) : null;
       return {
@@ -170,7 +178,7 @@ export function playersUnderYou(
         goals: lines ? lines.goals : null,
         assists: lines ? lines.assists : null,
         avgRating: lines && lines.apps > 0 ? lines.ratingSum / lines.apps : null,
-        trophies: trophyCount(honours),
+        trophies: trophiesTogether(trophies, narrowed),
         goat,
       };
     })
