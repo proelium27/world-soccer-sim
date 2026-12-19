@@ -4,6 +4,7 @@ import { useLeague } from "../context/LeagueContext.js";
 import { ClubLink } from "../components/ClubLink.js";
 import { Flag } from "../components/Flag.js";
 import { EmptyState } from "../components/EmptyState.js";
+import { PlayersBoard, RecordsBoard, SigningsBoard } from "./managerHistoryBoards.js";
 import { seasonYear, ordinal } from "../format.js";
 import {
   computeManagerCareer,
@@ -17,7 +18,14 @@ import {
 /** Rows shown per job before "Show all"; a 90-season stint is a lot of table. */
 const SEASONS_SHOWN = 10;
 const TROPHIES_SHOWN = 20;
-const OFFERS_SHOWN = 12;
+type Tab = "jobs" | "players" | "signings" | "records";
+const TABS: [Tab, string][] = [
+  ["jobs", "Jobs"],
+  ["players", "Best players"],
+  ["signings", "Signings"],
+  ["records", "Records"],
+];
+
 /** Newest job cards shown before "Show all"; a 100-season save can hold dozens. */
 const JOBS_SHOWN = 5;
 
@@ -315,16 +323,11 @@ export function ManagerHistory() {
   const { league } = useLeague();
   const career = useMemo(() => (league ? computeManagerCareer(league) : null), [league]);
   const [allTrophies, setAllTrophies] = useState(false);
-  const [allOffers, setAllOffers] = useState(false);
+  const [tab, setTab] = useState<Tab>("jobs");
   const [allJobs, setAllJobs] = useState(false);
   const [allNations, setAllNations] = useState(false);
 
   if (!league || !career) return <p className="p-3">Loading...</p>;
-
-  const clubName = (tid: number) =>
-    league.teams.find((t) => t.tid === tid)?.name
-    ?? league.defunctTeams?.find((t) => t.tid === tid)?.name
-    ?? `Club ${tid}`;
 
   const { totals } = career;
   const hasNational = career.nationalStints.length > 0;
@@ -333,7 +336,6 @@ export function ManagerHistory() {
   const unrecorded = career.clubStints.some((j) => j.seasons.some((x) => !x.jumped && !x.board))
     || career.nationalStints.some((j) => j.campaigns.some((x) => !x.jumped && !x.federation));
   const trophies = allTrophies ? career.trophies : career.trophies.slice(0, TROPHIES_SHOWN);
-  const offers = allOffers ? career.offers : career.offers.slice(0, OFFERS_SHOWN);
 
   return (
     <div className="container-fluid p-3" style={{ maxWidth: 1100 }}>
@@ -348,8 +350,8 @@ export function ManagerHistory() {
       {unrecorded && (
         <p className="text-muted small">
           {career.firstLoggedSeason === null
-            ? "What the board expected each season and who offered you a job are kept from your next finished season on. Your seasons before that say Not recorded."
-            : `What the board expected each season and who offered you a job have been kept since ${seasonYear(career.firstLoggedSeason)}. Your seasons before that say Not recorded.`}
+            ? "What the board expected of you is kept from your next finished season on. Seasons before that say Not recorded."
+            : `What the board expected of you has been kept since ${seasonYear(career.firstLoggedSeason)}. Seasons before that say Not recorded.`}
         </p>
       )}
 
@@ -359,7 +361,7 @@ export function ManagerHistory() {
         </EmptyState>
       ) : (
         <>
-          <div className={`row g-3 mb-4 row-cols-2 ${hasNational ? "row-cols-md-3 row-cols-xl-5" : "row-cols-md-4"}`}>
+          <div className={`row g-3 mb-4 ${hasNational ? "row-cols-2 row-cols-md-4" : "row-cols-1 row-cols-sm-3"}`}>
             <div className="col">
               <StatCard
                 label="Seasons managed"
@@ -372,13 +374,6 @@ export function ManagerHistory() {
                 label="League record"
                 value={wdl(totals.league)}
                 sub={totals.league.played > 0 ? `${totals.league.played} games, ${winPct(totals.league)}` : "No games yet"}
-              />
-            </div>
-            <div className="col">
-              <StatCard
-                label="Trophies"
-                value={totals.trophies + totals.internationalTrophies}
-                sub={plural(totals.leagueTitles, "league title")}
               />
             </div>
             <div className="col">
@@ -417,7 +412,23 @@ export function ManagerHistory() {
             </>
           )}
 
-          <h5 className="mt-4">Club jobs</h5>
+          <ul className="nav nav-pills nav-sm mt-4 mb-3">
+            {TABS.map(([id, label]) => (
+              <li key={id} className="nav-item">
+                <button className={`nav-link ${tab === id ? "active" : ""}`} onClick={() => setTab(id)}>
+                  {label}
+                </button>
+              </li>
+            ))}
+          </ul>
+
+          {tab === "players" && <PlayersBoard league={league} />}
+          {tab === "signings" && <SigningsBoard league={league} />}
+          {tab === "records" && <RecordsBoard records={career.records} best={career.bestPointsSeason} />}
+
+          {tab === "jobs" && (
+          <>
+          <h5>Club jobs</h5>
           {(allJobs ? career.clubStints : career.clubStints.slice(0, JOBS_SHOWN)).map((job, i) => (
             <ClubStintCard key={`${job.stint.tid}-${job.stint.startSeason}-${i}`} job={job} />
           ))}
@@ -448,48 +459,9 @@ export function ManagerHistory() {
               />
             </>
           )}
-
-          <h5 className="mt-4">Who came calling</h5>
-          {career.offers.length === 0 ? (
-            <p className="text-muted">
-              {career.firstLoggedSeason === null
-                ? "No offers on record yet. They're kept from your next finished season on."
-                : "Nobody has offered you a job since offers started being kept."}
-            </p>
-          ) : (
-            <>
-              <ul className="list-group mb-1">
-                {offers.map((o) => (
-                  <li key={o.season} className="list-group-item">
-                    <div className="d-flex flex-wrap align-items-baseline gap-2">
-                      <span className="fw-semibold" style={{ minWidth: "3.5rem" }}>{seasonYear(o.season)}</span>
-                      {o.sacked && <span className="badge bg-danger">Sacked</span>}
-                      <span className="text-muted small">
-                        {o.clubOffers.length > 0 && (
-                          <>
-                            Clubs: {o.clubOffers.map((tid) => (tid === o.tookClub ? `${clubName(tid)} (you took it)` : clubName(tid))).join(", ")}
-                          </>
-                        )}
-                        {o.clubOffers.length > 0 && o.nationOffers.length > 0 && " · "}
-                        {o.nationOffers.length > 0 && (
-                          <>
-                            Countries: {o.nationOffers.map((n) => (n === o.tookNation ? `${n} (you took it)` : n)).join(", ")}
-                          </>
-                        )}
-                      </span>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <ShowAll
-                total={career.offers.length}
-                shown={OFFERS_SHOWN}
-                open={allOffers}
-                onToggle={() => setAllOffers(!allOffers)}
-                noun="summers"
-              />
-            </>
+          </>
           )}
+
         </>
       )}
     </div>
