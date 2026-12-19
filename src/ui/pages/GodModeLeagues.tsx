@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useLeague } from "../context/LeagueContext.js";
 import {
-  countriesOf, divisionsOf, normalizeLeagueSpec, resolveLeagueSpec,
+  competitionStrengthOffset, countriesOf, divisionsOf, normalizeLeagueSpec, resolveLeagueSpec,
   type Competition, type LeagueSpec,
 } from "../../core/competitions.js";
 import { competitionForeignRules, type ForeignRule } from "../../core/foreignRules.js";
@@ -12,6 +12,7 @@ import {
   LeagueSettings, applySpecEdit, newLeagueEntry, type WorldEntry,
 } from "../components/WorldSetup.js";
 import { ForeignRulesEditor } from "../components/ForeignRulesEditor.js";
+import { offseasonCoefficientSlots } from "../../core/cup/coefficients.js";
 
 /** A rule list with no `undefined` flags, so an unticked box stores nothing. */
 const cleanRules = (rules: ForeignRule[]): ForeignRule[] => JSON.parse(JSON.stringify(rules));
@@ -46,6 +47,9 @@ export function LeagueRules() {
   const liveCountries = new Set(live.map((c) => c.country));
   const queuedCountries = new Set(base.map((c) => c.country));
   const changed = editedCountries(live, pending);
+  // Whether next season's Cup places come off the coefficient. Read the same
+  // way the offseason reads it, so the copy can't promise a count it overrides.
+  const coefficientCup = offseasonCoefficientSlots(league) !== null;
   const userCountry = userCountryOf(league);
   const selected = choice ?? countries[0] ?? ADD;
   const label = (c: string) =>
@@ -60,8 +64,8 @@ export function LeagueRules() {
   return (
     <div>
       <p className="small text-secondary">
-        Change the world from next season on: any league&apos;s settings, its divisions and
-        club counts, new leagues and removed ones. The season under way finishes as it started,
+        Change the world from next season on: any league&apos;s settings, its strength, its
+        divisions and club counts, new leagues and removed ones. The season under way finishes as it started,
         then your changes take over after promotion and relegation.
       </p>
 
@@ -137,6 +141,7 @@ export function LeagueRules() {
           liveCounts={divisionsOf([...live], selected).map((d) => clubsIn([d]))}
           queued={changed.has(selected)}
           isUserCountry={userCountry === selected}
+          coefficientCup={coefficientCup}
           busy={simming}
           onSave={(spec, rules) => godModeQueueLeagueEditAction(selected, spec, rules)}
           onUndo={() => godModeDiscardLeagueEditAction(selected)}
@@ -148,13 +153,15 @@ export function LeagueRules() {
 }
 
 /** What the rollover will do to a live league's clubs, one line each. */
-function rolloverLines(
+export function rolloverLines(
   liveDivisions: readonly Competition[],
   liveCounts: readonly number[],
   spec: LeagueSpec,
   isUserCountry: boolean,
+  coefficientCup: boolean,
 ): string[] {
   const r = resolveLeagueSpec(spec);
+  const was = liveDivisions.length > 0 ? resolveLeagueSpec(leagueSpecFromDivisions(liveDivisions)) : null;
   const sizes = [r.d1Teams, r.d2Teams, r.d3Teams].slice(0, r.divisions);
   const names = [spec.d1Name, spec.d2Name, spec.d3Name];
   const lines: string[] = [];
@@ -173,11 +180,32 @@ function rolloverLines(
   if (isUserCountry && lines.length > 0) {
     lines.push("Your club never folds. If its division goes, it drops into the lowest one left.");
   }
+  // A league that has no places of its own sends a strong or a weak league's
+  // number, so moving its strength across that line moves its places too.
+  // Under rolling coefficients the Cup's places are handed out by rank
+  // (reallocateCupSlots), and those defaults only set how many there are to
+  // share; the Shield is never reallocated.
+  if (was && r.region === "europe") {
+    if (r.shieldSlots !== was.shieldSlots) {
+      lines.push(`It sends ${r.shieldSlots} to the Shield, not ${was.shieldSlots}.`);
+    }
+    if (r.cupSlots !== was.cupSlots) {
+      const more = r.cupSlots > was.cupSlots;
+      const n = Math.abs(r.cupSlots - was.cupSlots);
+      lines.push(coefficientCup
+        ? `Continental Cup places go by coefficient in this save, so its results decide its share. `
+          + `The move does put ${n} ${more ? "more" : "fewer"} ${n === 1 ? "place" : "places"} into the pot for everyone.`
+        : `It sends ${r.cupSlots} to the Continental Cup, not ${was.cupSlots}.`);
+    }
+    if (coefficientCup ? r.shieldSlots !== was.shieldSlots : r.cupSlots !== was.cupSlots || r.shieldSlots !== was.shieldSlots) {
+      lines.push(`Set the ${coefficientCup ? "Shield " : ""}places above if you'd rather keep them.`);
+    }
+  }
   return lines;
 }
 
 function CountryEditor({
-  country, divisions, liveDivisions, liveCounts, queued, isUserCountry, busy, onSave, onUndo, onRemove,
+  country, divisions, liveDivisions, liveCounts, queued, isUserCountry, coefficientCup, busy, onSave, onUndo, onRemove,
 }: {
   country: string;
   divisions: Competition[];
@@ -185,22 +213,31 @@ function CountryEditor({
   liveCounts: number[];
   queued: boolean;
   isUserCountry: boolean;
+  /** Continental Cup places are shared out by coefficient in this save. */
+  coefficientCup: boolean;
   busy: boolean;
   onSave: (spec: LeagueSpec, rules: ForeignRule[] | null) => Promise<void>;
   onUndo: () => Promise<void>;
   onRemove: () => Promise<void>;
 }) {
   const start = useMemo(() => leagueSpecFromDivisions(divisions), [divisions]);
+  const liveSpec = useMemo(
+    () => (liveDivisions.length > 0 ? leagueSpecFromDivisions(liveDivisions) : null),
+    [liveDivisions],
+  );
   const startRules = useMemo(() => competitionForeignRules(divisions[0]), [divisions]);
   const [spec, setSpec] = useState<LeagueSpec>(start);
   // null until the rules are touched, so an untouched league keeps each
   // division's own (France's second tier has a stricter cap than its first).
   const [rules, setRules] = useState<ForeignRule[] | null>(null);
+  // Money follows strength by default here too: the pairing is what keeps the
+  // ladder from inverting. It only acts when the strength dial moves.
+  const [linkMoney, setLinkMoney] = useState(true);
 
   const dirty = JSON.stringify(spec) !== JSON.stringify(start) || rules !== null;
   const fits = rebuildCountry(divisions, spec, rules, { nextId: Number.MAX_SAFE_INTEGER - 3 }) !== null;
-  const entry: WorldEntry = { id: `save-${country}`, spec, included: true, shipped: false, linkMoney: false };
-  const effects = rolloverLines(liveDivisions, liveCounts, spec, isUserCountry);
+  const entry: WorldEntry = { id: `save-${country}`, spec, included: true, shipped: false, linkMoney };
+  const effects = rolloverLines(liveDivisions, liveCounts, spec, isUserCountry, coefficientCup);
 
   return (
     <div className="card mb-3">
@@ -213,8 +250,32 @@ function CountryEditor({
         <LeagueSettings
           entry={entry}
           midSave
-          onEntry={(next) => { if (next.spec) setSpec(normalizeLeagueSpec(next.spec)); }}
-          onSpec={(next) => setSpec((s) => applySpecEdit({ ...entry, spec: s }, next))}
+          liveStrengthOffset={liveDivisions[0] && competitionStrengthOffset(liveDivisions[0])}
+          coefficientCup={coefficientCup}
+          onEntry={(next) => {
+            if (next.linkMoney !== undefined) setLinkMoney(next.linkMoney);
+            if (next.spec) setSpec(normalizeLeagueSpec(next.spec));
+          }}
+          onSpec={(next) => setSpec((s) => {
+            const out = applySpecEdit({ ...entry, spec: s }, next);
+            // Dragging the dial back to the strength the league plays at now
+            // (or to where this draft started, for a queued edit) is no edit,
+            // so the stored strength comes back, and so does the money the
+            // link moved on the way. The live value wins: a queued edit's
+            // money was itself moved by the link.
+            if (next.strengthOffset === undefined) return out;
+            const ref = [liveSpec, start].find(
+              (r) => r !== null && resolveLeagueSpec(r).strengthOffset === next.strengthOffset,
+            );
+            if (!ref) return out;
+            delete out.strengthOffset;
+            if (linkMoney) delete out.budgetScale;
+            return normalizeLeagueSpec({
+              ...out,
+              ...(ref.strengthOffset !== undefined ? { strengthOffset: ref.strengthOffset } : {}),
+              ...(linkMoney && ref.budgetScale !== undefined ? { budgetScale: ref.budgetScale } : {}),
+            });
+          })}
         >
           <ForeignRulesEditor
             id={`gm-rules-${country}`}
@@ -250,7 +311,7 @@ function CountryEditor({
             type="button"
             className="btn btn-sm btn-outline-secondary"
             disabled={!dirty || busy}
-            onClick={() => { setSpec(start); setRules(null); }}
+            onClick={() => { setSpec(start); setRules(null); setLinkMoney(true); }}
           >
             Discard edits
           </button>

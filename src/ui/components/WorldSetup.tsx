@@ -34,6 +34,7 @@ function defaultAbbrev(country: string): string {
   return country.replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 3);
 }
 import { MIN_DIVISION_TEAMS } from "../../core/calendar.js";
+import { STRENGTH_SHIFT_SEASONS } from "../../core/worldEdit.js";
 import {
   parseRosterFile, retargetRosterFile, type NamedRosterFile,
 } from "../../core/teams/rosterFile.js";
@@ -938,6 +939,8 @@ export function LeagueSettings({
   onEntry,
   onSpec,
   midSave = false,
+  liveStrengthOffset,
+  coefficientCup = false,
   noRosterFiles = false,
   children,
 }: {
@@ -946,11 +949,21 @@ export function LeagueSettings({
   onSpec: (next: Partial<LeagueSpec>) => void;
   /**
    * Editing a league in a save already being played (God Mode). Its clubs
-   * already exist, so strength and continent are fixed and the shape presets
-   * (which set strength too) and roster files are not offered. Divisions and
-   * club counts can change: see core/worldRestructure.ts.
+   * already exist, so the continent is fixed and the shape presets and roster
+   * files are not offered. Divisions and club counts can change (see
+   * core/worldRestructure.ts), and so can strength, which then says that it
+   * arrives gradually: the players stay as they are and only the academies move
+   * (see shiftAcademyBases in core/worldEdit.ts).
    */
   midSave?: boolean;
+  /** Mid-save: the strength offset the league plays at now, to say when the dial has moved. */
+  liveStrengthOffset?: number;
+  /**
+   * Mid-save: this save shares Continental Cup places out by coefficient
+   * (`offseasonCoefficientSlots` answers), so the preview must not quote a
+   * strength-class count the coefficient overrides.
+   */
+  coefficientCup?: boolean;
   /** Leave out the roster-file picker (a league added to a save in play). */
   noRosterFiles?: boolean;
   /** Extra controls rendered at the foot of the settings panel. */
@@ -990,22 +1003,36 @@ export function LeagueSettings({
           onChoose={choosePreset}
         />
       )}
-      <LeaguePreview entry={entry} resolved={resolved} title={midSave ? "Next season" : undefined} />
+      <LeaguePreview
+        entry={entry}
+        resolved={resolved}
+        title={midSave ? "Next season" : undefined}
+        drift={!midSave || liveStrengthOffset === undefined || liveStrengthOffset === resolved.strengthOffset
+          ? null
+          : resolved.strengthOffset < liveStrengthOffset ? "up" : "down"}
+        coefficientCup={coefficientCup}
+      />
 
       <details className="gm-panel mb-3" open={tuningOpen || undefined}>
         <summary className="gm-panel-title" style={{ cursor: "pointer" }}>
           Fine-tune this league
         </summary>
-      {!midSave && (
-        <Slider
-          label="Strength"
-          min={0}
-          max={STRENGTH_SCALE_MAX}
-          step={1}
-          value={strengthDial(resolved.strengthOffset)}
-          display={String(strengthDial(resolved.strengthOffset))}
-          onChange={(v) => onSpec({ strengthOffset: strengthOffsetFromDial(v) })}
-        />
+      <Slider
+        label="Strength"
+        min={0}
+        max={STRENGTH_SCALE_MAX}
+        step={1}
+        value={strengthDial(resolved.strengthOffset)}
+        display={String(strengthDial(resolved.strengthOffset))}
+        onChange={(v) => onSpec({ strengthOffset: strengthOffsetFromDial(v) })}
+      />
+      {midSave && (
+        <div className="form-text mb-2">
+          Strength changes take effect gradually. The players already here keep their ratings.
+          From next summer every club&apos;s academy brings through youngsters at the new level, and
+          the league follows as squads turn over. Stronger or weaker, it gets most of the way there in about{" "}
+          {STRENGTH_SHIFT_SEASONS} seasons.
+        </div>
       )}
       <Slider
         label="Money"
@@ -1016,7 +1043,6 @@ export function LeagueSettings({
         display={resolved.budgetScale.toFixed(2)}
         onChange={(v) => onSpec({ budgetScale: v })}
       />
-      {!midSave && (
       <div className="form-check form-switch small mb-2">
         <input
           type="checkbox"
@@ -1041,7 +1067,6 @@ export function LeagueSettings({
           Keep money in step with strength
         </label>
       </div>
-      )}
 
       {/*
         Sits directly under the two sliders it calibrates rather than at the foot
@@ -1265,10 +1290,14 @@ function LeaguePresetPicker({
  * 14" says nothing, "about as strong as Turkey" is the question people are
  * actually asking.
  */
-function LeaguePreview({ entry, resolved, title = "What this builds" }: {
+function LeaguePreview({ entry, resolved, title = "What this builds", drift = null, coefficientCup = false }: {
   entry: WorldEntry;
   resolved: ResolvedLeagueSpec;
   title?: string;
+  /** Mid-save with the strength moved (up = stronger): describe where the league is heading, not where it is. */
+  drift?: "up" | "down" | null;
+  /** Cup places are earned on the coefficient in this save. */
+  coefficientCup?: boolean;
 }) {
   const sizes = [resolved.d1Teams, resolved.d2Teams, resolved.d3Teams].slice(0, resolved.divisions);
   const clubs = sizes.reduce((n, s) => n + s, 0);
@@ -1296,12 +1325,20 @@ function LeaguePreview({ entry, resolved, title = "What this builds" }: {
 
   const places = resolved.region === "americas"
     ? `${AMERICAS_CUP_LEAGUE_SLOTS} clubs go into the Americas Cup.`
-    : `${resolved.cupSlots} into the Continental Cup, ${resolved.shieldSlots} into the Shield.`;
+    : coefficientCup
+      ? `Its Continental Cup places go by its coefficient, and ${resolved.shieldSlots} go into the Shield.`
+      : `${resolved.cupSlots} into the Continental Cup, ${resolved.shieldSlots} into the Shield.`;
 
   return (
     <div className="gm-panel mb-3">
       <div className="gm-panel-title">{title}</div>
-      <p className="small mb-1">{describeStrength(resolved.strengthOffset, entry.spec.country)}</p>
+      <p className="small mb-1">
+        {drift === "up" && `Heading here, most of the way in about ${STRENGTH_SHIFT_SEASONS} seasons: `}
+        {drift === "down" && `Heading down here, most of the way in about ${STRENGTH_SHIFT_SEASONS} seasons: `}
+        {drift
+          ? lowerFirst(describeStrength(resolved.strengthOffset, entry.spec.country))
+          : describeStrength(resolved.strengthOffset, entry.spec.country)}
+      </p>
       <p className="small mb-1">{shape}{split}</p>
       <p className="small mb-1">{swap} {champion}</p>
       <p className="small text-muted mb-0">
@@ -1318,3 +1355,8 @@ const PLAYOFF_WORDS: Record<PlayoffFormat, string> = {
   german: "playoff against the club above",
   french: "playoff ladder against the club above",
 };
+
+/** Lowercase the first letter, for a sentence that follows a colon. */
+function lowerFirst(s: string): string {
+  return s.charAt(0).toLowerCase() + s.slice(1);
+}

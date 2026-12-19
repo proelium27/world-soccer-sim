@@ -8,10 +8,14 @@
  *
  *  - **Editable:** names, money, continental places, promotion spots and
  *    playoff formats, how the champion is decided, conference splits that fit
- *    the division's current size, the nationality mix and foreign-player rules.
- *  - **Locked:** how many divisions a country has, how many clubs each holds,
- *    strength and academy offsets (baked into squads and every club's
- *    `academyBase`), and the continent (coefficient history is per region).
+ *    the division's current size, the nationality mix and foreign-player rules,
+ *    and strength. Strength moves the league's offsets at once but its players
+ *    not at all: every club's `academyBase` shifts by the same amount at the
+ *    rollover (`shiftAcademyBases`), so only youth intake from then on comes in
+ *    at the new level and the league drifts there as squads turn over.
+ *  - **Locked:** the continent (coefficient history is per region), and,
+ *    unless the edit is allowed to restructure, how many divisions a country
+ *    has and how many clubs each holds.
  *
  * Edits are QUEUED on `LeagueStore.pendingCompetitions` and applied by the
  * offseason right after promotion and relegation (step 3.65), so the season
@@ -22,15 +26,33 @@
  * Pure and rng-free.
  */
 import {
-  buildCompetitions, competitionTeamCount, divisionsOf, normalizeLeagueSpec, resolveLeagueSpec,
-  type Competition, type LeagueSpec,
+  buildCompetitions, competitionAcademyOffset, competitionStrengthOffset, competitionTeamCount, divisionsOf,
+  normalizeLeagueSpec,
+  resolveLeagueSpec, type Competition, type LeagueSpec,
 } from "./competitions.js";
+import type { StoredTeam } from "./teams/clubs.js";
+import { leagueCeiling, teamReputation } from "./teams/reputation.js";
 import { competitionForeignRules, type ForeignRule } from "./foreignRules.js";
 
-/** Spec keys a mid-save edit may never move. */
+/**
+ * How long a league takes to arrive at a strength set mid-save, quoted to the
+ * player (Leagues tab, Manual). Measurements, not knobs: nothing reads them
+ * but the copy. About this many seasons to get most of the way there, either
+ * direction (a share of the gap, so it reads the same for a small move and a
+ * big one). Raised is measured against the control run; lowered against a
+ * world generated at the new strength, since that is the level it should
+ * reach. See `scripts/strengthEditProbe.ts`, `scripts/strengthOriginProbe.ts`
+ * and the God Mode entry in docs/ledger/management.md.
+ */
+export const STRENGTH_SHIFT_SEASONS = 8;
+
+/**
+ * Spec keys a mid-save edit may never move. Strength is not among them: it is
+ * handled by `withStrength`, which keeps the academy offset in step with it.
+ */
 const LOCKED_KEYS = [
   "country", "divisions", "d1Teams", "d2Teams", "d3Teams",
-  "strengthOffset", "academyOffset", "region", "abbrev",
+  "academyOffset", "region", "abbrev",
 ] as const satisfies readonly (keyof LeagueSpec)[];
 
 /** Drop keys whose value is undefined, so an unset knob stays absent. */
@@ -82,8 +104,34 @@ export function leagueSpecFromDivisions(divisions: readonly Competition[]): Leag
  * clubs were generated at and the continent its coefficient history is kept on.
  */
 const STRENGTH_KEYS = [
-  "country", "strengthOffset", "academyOffset", "region", "abbrev",
+  "country", "academyOffset", "region", "abbrev",
 ] as const satisfies readonly (keyof LeagueSpec)[];
+
+/**
+ * The edited spec's strength, applied the one way a live save can take it.
+ *
+ * Unchanged (or unset), the current value is kept exactly as stored, so a
+ * shipped league whose strength comes from the country table stays absent and
+ * an untouched league never reads as edited. Changed, the academy offset moves
+ * by the same amount when the league carries its own (a league built to rise
+ * or decline keeps its gap); otherwise it is absent and follows strength. The
+ * squads don't move: the rollover shifts each club's `academyBase` instead
+ * (`shiftAcademyBases`).
+ */
+function withStrength(spec: LeagueSpec, edited: LeagueSpec, current: LeagueSpec): LeagueSpec {
+  const before = resolveLeagueSpec(current).strengthOffset;
+  const out: LeagueSpec = { ...spec };
+  delete out.strengthOffset;
+  if (edited.strengthOffset === undefined || edited.strengthOffset === before) {
+    if (current.strengthOffset !== undefined) out.strengthOffset = current.strengthOffset;
+    return out;
+  }
+  out.strengthOffset = edited.strengthOffset;
+  if (current.academyOffset !== undefined) {
+    out.academyOffset = current.academyOffset + (edited.strengthOffset - before);
+  }
+  return out;
+}
 
 /** The current value of every locked key, written over the edited spec. */
 function lockKeys(edited: LeagueSpec, current: LeagueSpec, keys: readonly (keyof LeagueSpec)[]): LeagueSpec {
@@ -126,7 +174,7 @@ export function rebuildCountry(
   const ordered = [...divisions].sort((a, b) => a.tier - b.tier);
   const current = leagueSpecFromDivisions(ordered);
   const locked = structure ? STRENGTH_KEYS : LOCKED_KEYS;
-  const spec = normalizeLeagueSpec(lockKeys(edited, current, locked));
+  const spec = normalizeLeagueSpec(withStrength(lockKeys(edited, current, locked), edited, current));
   if (!structure) {
     const before = resolveLeagueSpec(current);
     const after = resolveLeagueSpec(spec);
@@ -196,7 +244,25 @@ export function queueCountryEdit(
   const structure = retired ? { nextId: nextCompetitionId(live, pending, retired) } : null;
   const rebuilt = rebuildCountry(divisionsOf([...base], country), edited, foreignRules, structure);
   if (rebuilt === null) return null;
-  return settle(live, replaceCountry(base, country, rebuilt));
+  return settle(live, replaceCountry(base, country, rebuilt.map((c) => liveOffsets(c, live))));
+}
+
+/**
+ * A queued division whose strength and academy resolve to what the live one
+ * plays at carries the live fields as stored. Without this, a queued strength
+ * edit set back to the live value leaves an explicit number where the live
+ * table has none (the country default), and the queue never settles.
+ */
+function liveOffsets(c: Competition, live: readonly Competition[]): Competition {
+  const was = live.find((l) => l.id === c.id);
+  if (!was || competitionStrengthOffset(c) !== competitionStrengthOffset(was)
+    || competitionAcademyOffset(c) !== competitionAcademyOffset(was)) return c;
+  const out: Competition = { ...c };
+  delete out.strengthOffset;
+  delete out.academyOffset;
+  if (was.strengthOffset !== undefined) out.strengthOffset = was.strengthOffset;
+  if (was.academyOffset !== undefined) out.academyOffset = was.academyOffset;
+  return out;
 }
 
 /** A country a save may add: a name no live or queued league already uses. */
@@ -363,3 +429,80 @@ export function userCountryOf(league: {
   const team = league.teams.find((t) => t.tid === league.meta.userTid);
   return team ? league.competitions.find((c) => c.id === team.compId)?.country ?? null : null;
 }
+
+/**
+ * Each club's youth-intake anchor moved by however much its league's academy
+ * offset changed between `before` and `after` (the live table and the one the
+ * new season plays under). This is what a God Mode strength edit does to the
+ * clubs: the anchor lands exactly where generation would have put it at the new
+ * strength (LEAGUE_BASE + the club's own target - tier offset - academy
+ * offset), so each club keeps its place in its division's spread and no player
+ * is touched. It reads no ratings, so it cannot feed back into itself; the
+ * anti-inflation anchor is still the stored `academyBase`.
+ *
+ * A club mid-way through a promotion/relegation convergence shifts too; its
+ * target moves on its own, because `academyBaseCenterOf` reads the same offset.
+ * `skip` names clubs generated this rollover (already at the new level), and a
+ * club whose competition is new to the table has nothing to shift from.
+ * Unedited, every club passes through by reference. Pure and rng-free.
+ */
+export function shiftAcademyBases(
+  teams: StoredTeam[],
+  before: readonly Competition[],
+  after: readonly Competition[],
+  skip: ReadonlySet<number> = new Set(),
+): StoredTeam[] {
+  const delta = new Map<number, number>();
+  const beforeById = new Map(before.map((c) => [c.id, c]));
+  for (const c of after) {
+    const was = beforeById.get(c.id);
+    if (!was) continue;
+    const d = competitionAcademyOffset(c) - competitionAcademyOffset(was);
+    if (d !== 0) delta.set(c.id, d);
+  }
+  if (delta.size === 0) return teams;
+  return teams.map((t) => {
+    const d = delta.get(t.compId);
+    return d === undefined || skip.has(t.tid) ? t : { ...t, academyBase: t.academyBase - d };
+  });
+}
+
+/**
+ * A one-off reputation cut for the clubs of a league God Mode has made WEAKER:
+ * each club's reputation scaled by its division's new ceiling over its old one
+ * (`leagueCeiling`, the finish score for topping it), so every club keeps its
+ * place relative to the others and lands where a club of its standing would
+ * sit in a league of the new strength.
+ *
+ * Why: without it a lowered league's clubs keep a big club's name for a
+ * generation. Reputation rises at 0.1 of the gap a season and falls at
+ * 0.045, so a former power kept the stature that keeps its players and draws
+ * new ones for a generation. A strengthened league gets no boost; it already
+ * arrives on its own, and the rise rate catches reputation up anyway.
+ *
+ * Same gating as `shiftAcademyBases`: only competitions in both tables whose
+ * strength went down, `skip` for clubs generated this rollover (seeded at the
+ * new level already), and an unedited world passes through by reference.
+ * Pure and rng-free.
+ */
+export function cutReputations(
+  teams: StoredTeam[],
+  before: readonly Competition[],
+  after: readonly Competition[],
+  skip: ReadonlySet<number> = new Set(),
+): StoredTeam[] {
+  const ratio = new Map<number, number>();
+  const beforeById = new Map(before.map((c) => [c.id, c]));
+  for (const c of after) {
+    const was = beforeById.get(c.id);
+    if (!was || competitionStrengthOffset(c) <= competitionStrengthOffset(was)) continue;
+    const old = leagueCeiling(was);
+    if (old > 0) ratio.set(c.id, leagueCeiling(c) / old);
+  }
+  if (ratio.size === 0) return teams;
+  return teams.map((t) => {
+    const r = ratio.get(t.compId);
+    return r === undefined || skip.has(t.tid) ? t : { ...t, reputation: teamReputation(t) * r };
+  });
+}
+

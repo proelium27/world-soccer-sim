@@ -588,3 +588,26 @@ describe("World setup can build a league shaped like the Americas' (2026-09-18)"
     expect(options(html, "How the champion is decided")).toMatch(/value="conference" selected=""/);
   });
 });
+
+describe("the mid-save panel (God Mode's Leagues tab)", () => {
+  function midSave(strengthOffset: number, liveStrengthOffset: number): string {
+    const base = defaultWorldEntries().find((e) => e.spec.country === "France")!;
+    const entry: WorldEntry = { ...base, spec: { ...base.spec, strengthOffset } };
+    return renderToStaticMarkup(createElement(LeagueSettings, {
+      entry, midSave: true, liveStrengthOffset, onEntry: () => {}, onSpec: () => {},
+    }));
+  }
+
+  it("offers strength and the money link, and says strength arrives gradually", () => {
+    const html = midSave(5, 5);
+    expect(html).toContain("Strength");
+    expect(html).toContain("Keep money in step with strength");
+    expect(html).toContain("Strength changes take effect gradually");
+    expect(html).not.toContain("Heading");
+  });
+
+  it("describes a moved strength as where the league is heading", () => {
+    expect(midSave(12, 5)).toContain("Heading down here, most of the way in about");
+    expect(midSave(2, 5)).toContain("Heading here, most of the way in about");
+  });
+});
