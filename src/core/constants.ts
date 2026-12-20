@@ -3673,7 +3673,7 @@ export const TOTS_POSITION_WORK: Record<
  * League awards' club-finish term (`leagueAwardScore` in core/awards.ts): every
  * player's Team of the Season and Player of the Season score gets this x his
  * club's finish squared, where finish runs 1 for the champion to 0 for last
- * (`clubFinishScores`, points per game, scaled by the table's size). The world
+ * (`clubFinishScores`, in the table's own order, scaled by its size). The world
  * awards' version is WORLD_AWARD_LEAGUE_TITLE_BONUS, which only the champion
  * gets; this one is graded, so the runner-up gets most of it and mid-table
  * clubs little. Squared so the bonus concentrates at the top: 2nd of 20 gets

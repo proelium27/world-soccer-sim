@@ -104,9 +104,13 @@ function awardsByCompetition(
   const result: Record<number, SeasonAwards> = {};
   for (const comp of competitions) {
     const roster = new Set(teams.filter((t) => t.compId === comp.id).flatMap((t) => t.roster));
-    // Champion as step 3.5 records it: the title playoff's winner, else the
-    // table's top club (which clubFinishScores already ranks first).
-    const finish = clubFinishScores(tablesByCompId.get(comp.id) ?? [], titleWinners.get(comp.id));
+    // The champion step 3.5 records (championTidByCompId for a top flight,
+    // lowerChampionTidByCompId for a lower division's title playoff): the
+    // playoff's winner where there was one, else the table's top club. Same
+    // rule awardPreview reads back off the stored entry, so the two agree.
+    const table = tablesByCompId.get(comp.id) ?? [];
+    const champion = titleWinners.get(comp.id) ?? (comp.tier === 1 ? table[0]?.tid : undefined);
+    const finish = clubFinishScores(table, champion);
     result[comp.id] = computeSeasonAwards(players.filter((p) => roster.has(p.pid)), season, formula, finish);
   }
   return result;

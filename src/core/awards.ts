@@ -1,5 +1,5 @@
 import type { Player, Position, SeasonStats } from "./players/types.js";
-import type { StandingsRow } from "./standings.js";
+import { compareStandingsRows, type StandingsRow } from "./standings.js";
 import { AWARD_OVR_BASELINE, TOTS_KEEPER_SAVE_PCT_BASELINE, POTS_SPREAD_SHRINK } from "./constants.js";
 import { DEFAULT_AWARD_FORMULA, type AwardFormula } from "./awardFormula.js";
 
@@ -200,22 +200,18 @@ function pickGoldenBoot(entries: Entry[]): number | null {
 
 /**
  * How well each club finished its league, 0 (last) to 1 (top), for the league
- * awards' club-finish term. Ranked on points per game, so a split division whose
- * groups play different numbers of games still compares fairly, and scaled by
- * the table's own size, so a 10-club league and a 30-club league both run 0 to
- * 1. The champion always reads 1, which only matters where a title playoff
- * crowned someone other than the club that topped the table.
+ * awards' club-finish term. Ranked the way the table was decided
+ * (`compareStandingsRows`: group first, so a split division's bottom-group
+ * clubs stay below its top group whatever their points), and scaled by the
+ * table's own size, so a 10-club league and a 30-club league both run 0 to 1.
+ * The recorded champion always reads 1, which only matters where a title
+ * playoff crowned someone other than the club that topped the table.
  */
 export function clubFinishScores(
   table: readonly StandingsRow[],
   championTid: number | undefined,
 ): Map<number, number> {
-  const perGame = (r: StandingsRow, k: number) => k / Math.max(1, r.played);
-  const ranked = [...table].sort((a, b) =>
-    perGame(b, b.points) - perGame(a, a.points)
-    || perGame(b, b.gd) - perGame(a, a.gd)
-    || perGame(b, b.gf) - perGame(a, a.gf)
-    || a.tid - b.tid);
+  const ranked = [...table].sort(compareStandingsRows);
   const n = ranked.length;
   const out = new Map<number, number>();
   ranked.forEach((r, i) => out.set(r.tid, n > 1 ? 1 - i / (n - 1) : 1));

@@ -173,12 +173,22 @@ describe("league awards favour clubs that finished well", () => {
   const onClub = (p: Player, tid: number): Player =>
     ({ ...p, stats: p.stats.map((s) => ({ ...s, tid })) }) as Player;
 
-  it("scores finish from 1 (top) to 0 (bottom) on points per game", () => {
-    // Club 3 played fewer games (a split division) but has the best rate.
-    const f = clubFinishScores([row(1, 80), row(2, 40), row(3, 70, 30)], undefined);
-    expect(f.get(3)).toBe(1);
-    expect(f.get(1)).toBe(0.5);
+  it("scores finish from 1 (top) to 0 (bottom) in table order", () => {
+    const f = clubFinishScores([row(2, 40), row(1, 80), row(3, 70)], undefined);
+    expect(f.get(1)).toBe(1);
+    expect(f.get(3)).toBe(0.5);
     expect(f.get(2)).toBe(0);
+  });
+
+  it("keeps a split table's bottom group below its top group, whatever the points", () => {
+    // Club 3 finished top of the relegation group with more points than club 2
+    // managed in the championship group; it still finished below him.
+    const f = clubFinishScores(
+      [{ ...row(1, 70), group: 0 }, { ...row(2, 40), group: 0 }, { ...row(3, 50), group: 1 }],
+      undefined,
+    );
+    expect(f.get(2)).toBeGreaterThan(f.get(3)!);
+    expect(f.get(3)).toBe(0);
   });
 
   it("gives a title-playoff champion the full score", () => {
