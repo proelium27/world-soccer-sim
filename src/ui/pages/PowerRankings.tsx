@@ -9,10 +9,8 @@ import type { Player } from "../../core/players/types.js";
 import type { StoredTeam } from "../../core/teams/clubs.js";
 import { teamSlots, teamFormation } from "../../core/lineup/formations.js";
 import { resolveXI } from "../../core/lineup/resolveXI.js";
-import {
-  computePowerRankingSnapshot,
-  type PowerRankingSnapshot,
-} from "../../core/teams/powerRanking.js";
+import type { PowerRankingSnapshot } from "../../core/teams/powerRanking.js";
+import { livePowerSnapshot } from "../livePowerSnapshot.js";
 import { layoutSlots } from "../pitchLayout.js";
 import { getRatingColor } from "../utils/ratingColor.js";
 import { formatWeeklyWage, seasonYear } from "../format.js";
@@ -75,7 +73,7 @@ export function PowerRankings() {
   const snapshot = useMemo(() => {
     if (!league) return null;
     if (!isCurrent) return history[viewIndex];
-    return computePowerRankingSnapshot(
+    return livePowerSnapshot(
       league.teams,
       league.players,
       league.played,
@@ -105,9 +103,9 @@ export function PowerRankings() {
   // never meet in a club competition and a club's place among the clubs it
   // actually plays is the reading that needs no explaining. "Both" ranks the
   // world on one list, which is honest here in a way it would not be on a
-  // trophy-weighted board: the Power score is squad OVR (absolute — the
-  // per-competition z-normalisation lives in the match sim, not in
-  // computeTeamRating) plus a form bonus scored against the OVR gap to each
+  // trophy-weighted board: the Power score is engine strength z-scored against
+  // ONE world-pooled baseline (engineStrength.ts, never a club's own league's
+  // baseline) plus a form bonus scored against the strength gap to each
   // specific opponent, so neither half is scaled to a club's league. A world
   // with no league in the Americas shows everyone, as before.
   const view: RegionView | undefined = worldHasAmericas(league)
@@ -177,7 +175,8 @@ export function PowerRankings() {
     <div className="container-fluid p-3">
       <h4>Power Rankings</h4>
       <p className="text-muted small mb-3">
-        Every club ranked by Power: squad strength blended with this season's form.
+        Every club ranked by Power: how strong the match engine rates the side it would put out
+        today, plus this season's form.
         {isCurrent && " Click a club to see its squad."}
       </p>
       <div className="mb-3 d-flex flex-wrap gap-2">
@@ -245,14 +244,21 @@ export function PowerRankings() {
             <th className="text-end">{showWorldRank ? rankScope : "Div"}</th>
             <th className="text-end">Record</th>
             <th className="text-end">GD</th>
-            <th className="text-end">OVR</th>
+            <th className="text-end">
+              OVR
+              <HelpHint>
+                The squad's listed rating: the starting XI plus a weighted bench, injured players
+                included. It's what the club looks like on paper.
+              </HelpHint>
+            </th>
             <th className="text-end">
               Power
               <HelpHint>
-                Power blends a club's squad strength (its starting XI plus a depth-weighted bench)
-                with current-season form. Beating a strong side counts for more than beating a weak
-                one, and goal difference factors in too, so a club can rank above or below its raw
-                OVR depending on how it's actually playing.
+                What the match engine thinks of the XI the club would field today, put on the OVR
+                scale so you can read it next to OVR. Injured and suspended players don't count,
+                and anyone playing out of position counts for less. Form goes on top: a win over a
+                strong side is worth more than one over a weak side, and goal difference counts
+                too. The number in brackets is the form part.
               </HelpHint>
             </th>
             <th className="text-end">POT <PotHelp /></th>

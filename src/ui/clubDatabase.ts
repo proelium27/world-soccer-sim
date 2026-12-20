@@ -4,7 +4,7 @@ import type { StoredTeam } from "../core/teams/clubs.js";
 import type { MatchScore, StandingsRow, TeamSeasonStats } from "../core/standings.js";
 import { computeStandings } from "../core/standings.js";
 import { teamSeasonStatsFor } from "../db/leagueDb.js";
-import { computePowerRankingSnapshot } from "../core/teams/powerRanking.js";
+import { livePowerSnapshot } from "./livePowerSnapshot.js";
 import { budgetCap, financeScaleFor, wageBill } from "../core/finance/budget.js";
 import { pointsDeductionMap } from "../core/finance/debt.js";
 import { isFreeAgentTid } from "../core/transfers/negotiation.js";
@@ -17,7 +17,7 @@ import { reputationChange, teamReputation } from "../core/teams/reputation.js";
  * their money and their season, kept out of the page so the derivations can be
  * tested directly.
  *
- * Strength comes from `computePowerRankingSnapshot` rather than a fresh call to
+ * Strength comes from the shared Power snapshot (`livePowerSnapshot`) rather than a fresh call to
  * `computeTeamRating`, deliberately: it is the same number the Power Rankings
  * page shows, and two pages disagreeing about how good a club is reads as a bug.
  * It also brings form and this season's record along with it, so one pass over
@@ -33,7 +33,7 @@ export interface ClubDbRow {
   /** Squad rating: XI plus a depth-weighted bench, as Standings shows it. */
   ovr: number;
   pot: number;
-  /** Squad rating blended with current-season form — the Power Rankings score. */
+  /** Engine strength plus current-season form: the Power Rankings score. */
   powerScore: number;
   squadSize: number;
   /** Mean age of the senior squad, or 0 for an empty roster. */
@@ -77,7 +77,7 @@ export function buildClubRows(league: LeagueStore): ClubDbRow[] {
   const salaries = new Map(league.players.map((p) => [p.pid, p.contract.salary]));
   const compById = new Map(league.competitions.map((c) => [c.id, c]));
 
-  const snapshot = computePowerRankingSnapshot(
+  const snapshot = livePowerSnapshot(
     league.teams, league.players, league.played, season, league.played.length,
   );
   const powerByTid = new Map(snapshot.rows.map((r) => [r.tid, r]));

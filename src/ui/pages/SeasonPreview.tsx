@@ -2,11 +2,10 @@ import { Link } from "react-router-dom";
 import { useLeague } from "../context/LeagueContext.js";
 import { ClubLink } from "../components/ClubLink.js";
 import { usePlayerMap } from "../usePlayerMap.js";
-import { PotHelp } from "../components/HelpHint.js";
+import { HelpHint, PotHelp } from "../components/HelpHint.js";
 import type { Player } from "../../core/players/types.js";
 import type { StoredTeam } from "../../core/teams/clubs.js";
-import { computeTeamRating } from "../../core/teams/teamRating.js";
-import { teamSlots } from "../../core/lineup/formations.js";
+import { livePowerSnapshot, NO_MATCHES } from "../livePowerSnapshot.js";
 import { currency, seasonYear } from "../format.js";
 import { isFreeAgentTid } from "../../core/transfers/negotiation.js";
 import { PlayerRatingsTooltip } from "../components/PlayerRatingsTooltip.js";
@@ -35,13 +34,15 @@ export function SeasonPreview() {
     .sort((a, b) => b.ovr - a.ovr)
     .slice(0, TOP_N);
 
-  const topTeams = league.teams
-    .map((team) => {
-      const roster = league.players.filter((p) => team.roster.includes(p.pid));
-      return { team, rating: computeTeamRating(roster, team.starters, teamSlots(team)) };
-    })
-    .sort((a, b) => b.rating.ovr - a.rating.ovr)
-    .slice(0, TOP_N);
+  // Ranked on the strength the match engine sees, the number the Power
+  // Rankings page starts from. No results are passed, so form never enters,
+  // even if the preview is opened mid-season.
+  const teamByTid = new Map(league.teams.map((t) => [t.tid, t]));
+  const topTeams = livePowerSnapshot(
+    league.teams, league.players, NO_MATCHES, league.season,
+  ).rows
+    .slice(0, TOP_N)
+    .map((row) => ({ team: teamByTid.get(row.tid)!, row }));
 
   // The offseason that produced this preview retired players at the end of the
   // *previous* season, which is the history entry it wrote them onto. Matched by
@@ -100,18 +101,25 @@ export function SeasonPreview() {
         </div>
 
         <div className="col-lg-6">
-          <h5>Top {TOP_N} Rated Teams</h5>
+          <h5>Top {TOP_N} Teams by Power</h5>
           <table className="table table-striped table-sm">
             <thead>
               <tr>
                 <th className="text-end">#</th>
                 <th>Team</th>
+                <th className="text-end">
+                  Power
+                  <HelpHint>
+                    How strong the match engine rates the eleven the club would field today, on the OVR scale.
+                    The full story is on the Power Rankings page.
+                  </HelpHint>
+                </th>
                 <th className="text-end">OVR</th>
                 <th className="text-end">POT <PotHelp /></th>
               </tr>
             </thead>
             <tbody>
-              {topTeams.map(({ team, rating }, i) => (
+              {topTeams.map(({ team, row }, i) => (
                 <tr key={team.tid} className={team.tid === league.meta.userTid ? "team-highlight" : undefined}>
                   <td className="text-end">{i + 1}</td>
                   <td>
@@ -122,8 +130,9 @@ export function SeasonPreview() {
                       className="d-inline-flex align-items-center gap-1 text-decoration-none"
                     />
                   </td>
-                  <td className="text-end">{rating.ovr}</td>
-                  <td className="text-end">{rating.pot}</td>
+                  <td className="text-end fw-semibold">{Math.round(row.powerScore)}</td>
+                  <td className="text-end">{row.ovr}</td>
+                  <td className="text-end">{row.pot}</td>
                 </tr>
               ))}
             </tbody>

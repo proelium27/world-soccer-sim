@@ -27,8 +27,16 @@ export function computeTeamRating(
   slots: Position[] = FORMATIONS["4-3-3"],
 ): TeamRating {
   if (roster.length === 0) return { ovr: 0, pot: 0 };
+  return teamRatingFromXI(roster, resolveXI(roster, slots, starters));
+}
 
-  const xi = resolveXI(roster, slots, starters);
+/**
+ * `computeTeamRating` for a caller that has already picked the XI with
+ * `resolveXI(roster, slots, starters)` (picking it is most of the cost, and the
+ * Power snapshot needs the same XI again for engine strength).
+ */
+export function teamRatingFromXI(roster: Player[], xi: Player[]): TeamRating {
+  if (roster.length === 0) return { ovr: 0, pot: 0 };
   const xiPids = new Set(xi.map((p) => p.pid));
   const bench = roster
     .filter((p) => !xiPids.has(p.pid))
