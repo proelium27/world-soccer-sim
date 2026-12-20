@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLeague } from "../context/LeagueContext.js";
 import { isIntlStagePending } from "../../core/international/index.js";
+import { clubWorldCupStageOffered } from "./ClubWorldCupStageCard.js";
+import { cwcStageName } from "../../core/clubWorldCup/clubWorldCup.js";
 import { playoffsPending } from "../../core/playoffStages.js";
 import { playoffStageButton, playoffStagesLeft } from "./PlayoffStageCard.js";
 import { qualifyingLeg } from "../../core/constants.js";
@@ -29,7 +31,7 @@ interface TopBarProps {
 export function TopBar({ onToggleNav }: TopBarProps) {
   const {
     league, simAction, simLiveAction, intlStageAction, playoffStageAction, jumpSeasonsAction, simming,
-    exportJSON, switchLeagueAction, setGodModeAction,
+    exportJSON, switchLeagueAction, setGodModeAction, playClubWorldCupAction,
   } = useLeague();
   const { brand } = useSportName();
   const navigate = useNavigate();
@@ -147,6 +149,27 @@ export function TopBar({ onToggleNav }: TopBarProps) {
                       </button>
                     </li>
                   )}
+                </>
+              ) : clubWorldCupStageOffered(league) ? (
+                <>
+                  <li>
+                    <button
+                      className="dropdown-item"
+                      onClick={() => void playClubWorldCupAction("stage")}
+                      disabled={simDisabled}
+                    >
+                      Play {cwcStageName(league.clubWorldCup!.stagesPlayed)}
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      className="dropdown-item"
+                      onClick={() => void playClubWorldCupAction("through")}
+                      disabled={simDisabled}
+                    >
+                      Play the rest of the Club World Cup
+                    </button>
+                  </li>
                 </>
               ) : isIntlStagePending(league.international) ? (
                 <>

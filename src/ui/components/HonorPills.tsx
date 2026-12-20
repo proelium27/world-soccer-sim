@@ -55,6 +55,7 @@ export function HonorPills({ honors, competitions }: { honors: PlayerHonors; com
       <AwardPill label="Continental Cup" seasons={honors.continentalCups} />
       <AwardPill label="Continental Shield" seasons={honors.shields} />
       <AwardPill label="Americas Cup" seasons={honors.americasCups} />
+      <AwardPill label="Club World Cup" seasons={honors.clubWorldCups} />
       {honors.domesticCupsByName.map(({ name, seasons }) => (
         <AwardPill key={`cup-${name}`} label={name || "Domestic Cup"} seasons={seasons} />
       ))}

@@ -186,6 +186,10 @@ export function NewsFeed() {
       americasCupHistory: league?.americasCupHistory ?? [],
       superCups: league?.superCups ?? [],
       superCupHistory: (league?.seasonHistory ?? []).flatMap((h) => h.superCups ?? []),
+      clubWorldCups: [
+        ...(league?.clubWorldCupHistory ?? []),
+        ...(league?.clubWorldCup ? [league.clubWorldCup] : []),
+      ],
       international: league?.international ?? null,
     });
 
@@ -268,6 +272,8 @@ export function NewsFeed() {
     league?.americasCupHistory,
     league?.international,
     league?.superCups,
+    league?.clubWorldCup,
+    league?.clubWorldCupHistory,
     league?.competitions,
   ]);
 

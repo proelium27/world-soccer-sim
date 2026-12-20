@@ -363,6 +363,15 @@ export function ClubHistory() {
                 />
               </div>
             )}
+            {history.clubWorldCupTitles.length > 0 && (
+              <div className="col-6 col-md-3">
+                <StatCard
+                  label="Club World Cups"
+                  value={history.clubWorldCupTitles.length}
+                  sub={titleYears(history.clubWorldCupTitles)}
+                />
+              </div>
+            )}
             {history.trebles.length > 0 && (
               <div className="col-6 col-md-3">
                 <StatCard

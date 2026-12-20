@@ -64,6 +64,9 @@ import { liveCandidates, type LiveCandidate } from "../live/liveCandidates.js";
 import { inNextStage, intlLiveView, type IntlWatchTarget } from "../live/intlLive.js";
 import { isIntlStagePending, stripQualifyingDetail } from "../../core/international/index.js";
 import { playSuperCups, superCupsPending } from "../../core/superCup/superCup.js";
+import {
+  ensureClubWorldCupDrawn, clubWorldCupPending, playClubWorldCupStage, playClubWorldCupThrough,
+} from "../../core/clubWorldCup/clubWorldCup.js";
 import { superCupChampion } from "../../core/superCup/types.js";
 import type { PlayedMatch } from "../../core/standings.js";
 import { trackEvent, trackEventNow } from "../analytics.js";
@@ -175,6 +178,10 @@ interface LeagueContextValue {
   setFormationAction: (formation: FormationId) => Promise<void>;
   autoPickBestXIAction: () => Promise<void>;
   playSuperCupsAction: () => Promise<void>;
+  /** Play the Club World Cup's next stage, or every stage left. */
+  playClubWorldCupAction: (mode: "stage" | "through") => Promise<void>;
+  /** God Mode: hold future Club World Cups or not. */
+  godModeSetClubWorldCupEnabledAction: (on: boolean) => Promise<void>;
   // God Mode sandbox actions (no-ops in the UI unless league.godMode is true).
   setGodModeAction: (on: boolean) => Promise<void>;
   /** Take one of the jobs on the table, handing the current club to the AI. */
@@ -356,7 +363,12 @@ export function LeagueProvider({ children }: { children: ReactNode }) {
     // them. Here because every committed league passes through here; it is a
     // no-op for anything that was not the league just saved, so it cannot drop
     // a timeline that is only in memory (see elideWrittenDetail).
-    const l = given && elideWrittenDetail(given);
+    // A save that was already in a Club World Cup summer when it was written
+    // (an older build, or the God Mode switch turned on after the season
+    // ended) has no edition drawn yet. Draw it here, on the full league, so
+    // the offseason card offers it rather than the advance playing it
+    // silently. A no-op for every other league; the next save persists it.
+    const l = given && elideWrittenDetail(ensureClubWorldCupDrawn(given));
     leagueRef.current = l;
     // Every league — loaded, created, imported, or switched away from — passes
     // through here, which is why the season→year display offset is set here
@@ -1082,6 +1094,30 @@ export function LeagueProvider({ children }: { children: ReactNode }) {
     return { ...l, superCups };
   }), [mutate]);
 
+  // The Club World Cup's stages. Like the champions cups this is an offer, not
+  // a gate: the advance plays whatever is left (simOffseason), so a save never
+  // waits on this button. Every match runs on its own seeded stream, so a stage
+  // played here is the same game the advance would have played.
+  const playClubWorldCupAction = useCallback((mode: "stage" | "through") => mutate((l) => {
+    const drawn = ensureClubWorldCupDrawn(l);
+    const cwc = drawn.clubWorldCup;
+    if (!clubWorldCupPending(cwc, drawn.season)) return drawn === l ? null : drawn;
+    const next = mode === "through"
+      ? playClubWorldCupThrough(cwc, drawn.teams, drawn.players, drawn.lid)
+      : playClubWorldCupStage(cwc, drawn.teams, drawn.players, drawn.lid);
+    if (next.championTid !== null && cwc.championTid === null) {
+      trackEvent("club_world_cup_finished", { userWon: next.championTid === l.meta.userTid });
+    }
+    return { ...drawn, clubWorldCup: next };
+  }), [mutate]);
+
+  const godModeSetClubWorldCupEnabledAction = useCallback(
+    // Drawn straight away when switched on mid-summer, for the same reason as
+    // in commitLeague; switching off never cancels an edition already drawn.
+    (on: boolean) => mutate((l) => ensureClubWorldCupDrawn({ ...l, clubWorldCupEnabled: on })),
+    [mutate],
+  );
+
   // --- God Mode sandbox actions ---
   // All routed through `mutate` like every other action, so they serialize and
   // can't lose a write. They bypass the realism guardrails on purpose; the UI
@@ -1578,6 +1614,8 @@ export function LeagueProvider({ children }: { children: ReactNode }) {
     setFormationAction,
     autoPickBestXIAction,
     playSuperCupsAction,
+    playClubWorldCupAction,
+    godModeSetClubWorldCupEnabledAction,
     setGodModeAction,
     acceptJobOfferAction, declineJobOffersAction, setSackingEnabledAction,
     setClubInterestAction, setNationInterestAction,
@@ -1624,6 +1662,8 @@ export function LeagueProvider({ children }: { children: ReactNode }) {
     setLineupAction, setFormationAction,
     autoPickBestXIAction,
     playSuperCupsAction,
+    playClubWorldCupAction,
+    godModeSetClubWorldCupEnabledAction,
     setGodModeAction, movePlayerToClubAction, releasePlayerGodModeAction,
     godModeSwitchClubAction,
     godModeTakeNationalJobAction,
