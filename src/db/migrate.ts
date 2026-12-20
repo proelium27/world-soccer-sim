@@ -17,6 +17,7 @@ import { GEN_OFFSETS } from "../core/players/templates.js";
 import { chargeSeasonStart, wageBill, financeScale } from "../core/finance/budget.js";
 import { englandCompetitions } from "../core/competitions.js";
 import { seedReputations } from "../core/teams/reputationSeed.js";
+import { seedClubSizes } from "../core/teams/clubSize.js";
 import { reputationSnapshot } from "../core/teams/reputation.js";
 import { cullOnLoad } from "../core/players/freeAgentCull.js";
 import { summaryOf, ovrLookup } from "../core/players/careerSummary.js";
@@ -540,7 +541,10 @@ function migrateFields(league: LeagueStore): LeagueStore {
     // is given the seed a new world would, read off where its squad ranks in its
     // division. A seed, not a reconstruction of history — the save's past
     // trophies are not replayed into it. A no-op once every club has a value.
-    teams: seedReputations((league.teams as StoredTeamAnyVersion[]).map((legacy) => {
+    // Club size (2026-12-20): seeded off the reputation rank in its country,
+    // after reputations are, the same way a new world gets one. A no-op once
+    // every club has a size. See core/teams/clubSize.ts.
+    teams: seedClubSizes(seedReputations((league.teams as StoredTeamAnyVersion[]).map((legacy) => {
       // Spread-then-override keeps every field this list doesn't name, so the
       // retired trial-group fields have to be taken out explicitly or they ride
       // along on the club record forever.
@@ -587,7 +591,7 @@ function migrateFields(league: LeagueStore): LeagueStore {
         // fresh save's initial squad, an accepted one-time re-fog on load.
         scoutingObserved: t.scoutingObserved ?? {},
       };
-    }) as StoredTeam[], competitions, migratedPlayers),
+    }) as StoredTeam[], competitions, migratedPlayers), competitions),
     players: migratedPlayers,
     played: league.played.map((m) => {
       const boxScore = (m as PlayedMatchAnyVersion).boxScore;

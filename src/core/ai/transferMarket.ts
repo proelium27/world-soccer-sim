@@ -62,6 +62,8 @@ interface Candidate {
   pid: number;
   sellerTid: number;
   buyerTid: number;
+  /** The buyer's stature: how big a club the player sees (see the sort below). */
+  buyerStature: number;
   /** Seller's keep-value (valueToClub to the current club) — the floor on the fee. */
   reservation: number;
   /** Buyer's (jittered) valuation with the player's view applied — decides whether the deal happens. */
@@ -253,6 +255,7 @@ export function runAITransferMarket(
           pid,
           sellerTid: seller.tid,
           buyerTid: buyer.tid,
+          buyerStature: buyerCtx.stature,
           reservation,
           buyerValue: jittered,
           priceValue: Math.max(reservation, Math.min(jittered, rawJittered)),
@@ -265,8 +268,22 @@ export function runAITransferMarket(
   }
 
   // Best (most mutually beneficial) deals first; deterministic tie-break.
+  //
+  // A player wanted by several clubs goes to the BIGGEST of them that can
+  // complete the deal (highest stature), not to whoever values him most
+  // (2026-12-20, club size; docs/realism-audit.md). Players are still taken
+  // best deal first: each player is placed by the largest surplus any of his
+  // suitors offers, and his suitors are then tried biggest club first, so a
+  // club that can't afford him or has no room falls through to the next. Before
+  // this, the club with the largest surplus won, and since needMultiplier
+  // prices an upgrade over the buyer's own weakest starter, that was usually
+  // the weaker club. Every rng draw is spent while candidates are assembled
+  // above, so reordering here shifts no draw.
+  const bestSurplus = new Map<number, number>();
+  for (const c of candidates) bestSurplus.set(c.pid, Math.max(bestSurplus.get(c.pid) ?? -Infinity, c.surplus));
   candidates.sort(
-    (a, b) => b.surplus - a.surplus || a.pid - b.pid || a.buyerTid - b.buyerTid,
+    (a, b) => bestSurplus.get(b.pid)! - bestSurplus.get(a.pid)! || a.pid - b.pid
+      || b.buyerStature - a.buyerStature || b.surplus - a.surplus || a.buyerTid - b.buyerTid,
   );
 
   // Live mutable state.

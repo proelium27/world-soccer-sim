@@ -24,6 +24,7 @@ import { PlayerRefLink, usePlayerRefs } from "../components/PlayerRefLink.js";
 import { SortableTh, useTableSort, sortRows } from "../components/SortableTable.js";
 import { pointsDeductionMap } from "../../core/finance/debt.js";
 import { userDebtView } from "../userDebt.js";
+import { sizeOf } from "../../core/teams/clubSize.js";
 
 /**
  * A balance — a position rather than a movement, so it carries no plus sign.
@@ -198,7 +199,7 @@ export function Finance() {
   // the club's own division size or it promises a smaller league's clubs money
   // the offseason won't pay.
   const divisionSize = competitionTeamCount(competitionOf(league.competitions, userTeam.compId));
-  const revenue = seasonRevenue(rank, userTeam.hype, scale, divisionSize);
+  const revenue = seasonRevenue(rank, userTeam.hype, scale, divisionSize, sizeOf(userTeam));
   const wages = wageBill([...userTeam.roster, ...userTeam.academyRoster], salaryMap);
 
   // The savings ceiling, surfaced because it is the one mechanic on this page
@@ -231,14 +232,14 @@ export function Finance() {
   // after retirements, expiries and youth intake.
   const afterSettlement = settleSeasonEnd(
     userTeam.budget, rank, userTeam.hype, userTeam.scoutingSpend, scale, divisionSize,
-    userTeam.saleSurplus ?? 0,
+    userTeam.saleSurplus ?? 0, sizeOf(userTeam),
   );
   const startNext = chargeSeasonStart(
     afterSettlement, wages, scale, userTeam.hype,
     saleSurplusAfter(userTeam.budget, afterSettlement, scale, userTeam.hype, userTeam.saleSurplus, "income"),
   );
   const rawSettlement =
-    userTeam.budget + revenue.successPayout + revenue.hypeRevenue - userTeam.scoutingSpend;
+    userTeam.budget + revenue.successPayout + revenue.hypeRevenue + revenue.sizeIncome - userTeam.scoutingSpend;
   const rawStart = afterSettlement + revenue.base - wages;
   // What the ceiling refuses to let the club bank. Both steps clamp, so both
   // can lose money.
@@ -511,6 +512,7 @@ export function Finance() {
                 amount={revenue.successPayout}
               />
               <Line label="Hype revenue" amount={revenue.hypeRevenue} />
+              {revenue.sizeIncome > 0 && <Line label="Commercial income" amount={revenue.sizeIncome} />}
               <Line
                 label="Scouting bill"
                 why="Paid at the end, not up front."

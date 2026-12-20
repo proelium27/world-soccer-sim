@@ -5,6 +5,7 @@ import {
   DIVISION_2_BUDGET_SCALE, NUM_TEAMS,
   difficultyProfile, type Difficulty,
 } from "../constants.js";
+import { sizeIncome, type ClubSize } from "../teams/clubSize.js";
 import type { Competition } from "../competitions.js";
 import { competitionOf, competitionBudgetScale } from "../competitions.js";
 
@@ -223,6 +224,12 @@ export interface SeasonRevenue {
   base: number;
   successPayout: number;
   hypeRevenue: number;
+  /**
+   * The club-size bonus (CLUB_SIZE_INCOME × scale): what being one of the
+   * country's giants or big clubs earns on top, every season. 0 for mid and
+   * small clubs. See core/teams/clubSize.ts.
+   */
+  sizeIncome: number;
   total: number;
 }
 
@@ -269,12 +276,16 @@ export function successPayout(rank: number, scale: number, divisionSize = NUM_TE
  * top-flight and second-tier football.
  */
 export function seasonRevenue(
-  rank: number, hype: number, scale: number, divisionSize = NUM_TEAMS,
+  rank: number, hype: number, scale: number, divisionSize = NUM_TEAMS, size: ClubSize = "mid",
 ): SeasonRevenue {
   const base = BASE_SEASON_BUDGET * scale;
   const payout = successPayout(rank, scale, divisionSize);
   const hypeRevenue = hype * HYPE_REVENUE_PER_POINT * HYPE_REVENUE_DAMPING * scale;
-  return { base, successPayout: payout, hypeRevenue, total: base + payout + hypeRevenue };
+  const sizeIncomeScaled = sizeIncome(size) * scale;
+  return {
+    base, successPayout: payout, hypeRevenue, sizeIncome: sizeIncomeScaled,
+    total: base + payout + hypeRevenue + sizeIncomeScaled,
+  };
 }
 
 /**
@@ -302,10 +313,13 @@ export function settleSeasonEnd(
   divisionSize = NUM_TEAMS,
   /** The USER's `saleSurplus`; leave undefined for an AI club (see capCredit). */
   userSaleSurplus?: number,
+  /** The club's size, for its size income (core/teams/clubSize.ts). */
+  size: ClubSize = "mid",
 ): number {
-  const { successPayout: payout, hypeRevenue } = seasonRevenue(rank, hype, scale, divisionSize);
+  const { successPayout: payout, hypeRevenue, sizeIncome: sizeMoney } =
+    seasonRevenue(rank, hype, scale, divisionSize, size);
   return capCredit(
-    currentBudget, currentBudget + payout + hypeRevenue - scoutingSpend, scale, hype,
+    currentBudget, currentBudget + payout + hypeRevenue + sizeMoney - scoutingSpend, scale, hype,
     userSaleSurplus !== undefined, "income", userSaleSurplus,
   );
 }

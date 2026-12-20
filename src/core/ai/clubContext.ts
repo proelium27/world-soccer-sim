@@ -1,4 +1,5 @@
 import type { Player, Position } from "../players/types.js";
+import { sizeOf, sizeTargetOffset, type ClubSize } from "../teams/clubSize.js";
 import { POSITIONS } from "../players/types.js";
 import type { StoredTeam } from "../teams/clubs.js";
 import { teamSlots } from "../lineup/formations.js";
@@ -115,6 +116,14 @@ export interface ClubContext {
   frugality: number;
   /** Derived flavor label — see StrategicDirection. */
   direction: StrategicDirection;
+  /** The club's size (core/teams/clubSize.ts). */
+  size?: ClubSize;
+  /**
+   * OVR points the club's squad strength sits BELOW the level its size defends
+   * (its competition's mean squad strength + CLUB_SIZE_TARGET_OFFSET), or 0
+   * when it is at or above it. What makes a fading giant spend to recover.
+   */
+  sizeGap?: number;
 }
 
 /** Min-max normalize a value into [0,1] against a league range; 0.5 if the range is flat. */
@@ -324,6 +333,7 @@ export function deriveLeagueContexts(league: LeagueSnapshot): Map<number, ClubCo
       budget: t.budget,
       hype: t.hype,
       reputation: teamReputation(t),
+      size: sizeOf(t),
       strength: squadStrength(roster),
       avgAge: mean(roster.map((p) => league.season - p.born)),
       depth,
@@ -376,6 +386,7 @@ export function deriveLeagueContexts(league: LeagueSnapshot): Map<number, ClubCo
     const [bMin, bMax] = [Math.min(...budgets), Math.max(...budgets)];
     const [hMin, hMax] = [Math.min(...hypes), Math.max(...hypes)];
     const [sMin, sMax] = [Math.min(...strengths), Math.max(...strengths)];
+    const meanStrength = mean(strengths);
 
     for (const r of group) {
       const wealthNorm = normalize(r.budget, bMin, bMax);
@@ -410,6 +421,8 @@ export function deriveLeagueContexts(league: LeagueSnapshot): Map<number, ClubCo
         ambition,
         frugality,
         direction: label(ambition, form, r.avgAge),
+        size: r.size,
+        sizeGap: Math.max(0, meanStrength + sizeTargetOffset(r.size) - r.strength),
       });
     }
   }

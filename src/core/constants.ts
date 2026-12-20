@@ -6158,3 +6158,58 @@ export const SCOUTING_REGION_SHARE = 0.6;
 export const SCOUT_POSITION_MAX = 3;
 export const SCOUT_POSITION_SHARE = 0.75;
 
+/* ────────────────────────────────────────────────────────────────────────
+ * CLUB SIZE (core/teams/clubSize.ts, 2026-12-20, docs/realism-audit.md)
+ *
+ * Why it exists. Measured on main (docs/realism-audit.md): top flights flatten
+ * every season. The best squad won only 23% of Big 5 titles (real ~65%), with
+ * 6.4 different champions a decade (real 3.2). The top third of each league
+ * lost ~0.9 OVR a season to aging while nothing pushed back: reputation never
+ * reached money, every club in a league earned the same base, and the AI
+ * valued a star MORE the weaker the buyer (needMultiplier prices the upgrade
+ * over the buyer's own weakest starter). Club size is the push back: a few
+ * clubs per country are simply bigger, earn more, and rebuild instead of fading.
+ * ──────────────────────────────────────────────────────────────────────── */
+
+/**
+ * How many clubs of each size a country has, by reputation rank across all of
+ * its divisions. Everything below the last band is small.
+ */
+export const CLUB_SIZE_COUNTS = { giant: 2, big: 3, mid: 7 } as const;
+
+/** Extra income a season by size, before the league's finance scale. */
+export const CLUB_SIZE_INCOME: Record<"giant" | "big" | "mid" | "small", number> = {
+  giant: 60_000_000, big: 25_000_000, mid: 0, small: 0,
+};
+
+/**
+ * The squad strength (`squadStrength`, top-16 mean OVR) the AI defends, as
+ * OVR points above its own competition's mean.
+ */
+export const CLUB_SIZE_TARGET_OFFSET: Record<"giant" | "big" | "mid" | "small", number> = {
+  giant: 6, big: 3, mid: 0, small: -3,
+};
+
+/**
+ * A club below its size's target values a player who would lift its squad
+ * (OVR above its current squad strength) this much more per OVR point it is
+ * short, capped at CLUB_SIZE_HUNGER_MAX. A buy-side multiplier only.
+ */
+export const CLUB_SIZE_HUNGER_PER_POINT = 0.08;
+export const CLUB_SIZE_HUNGER_MAX = 0.6;
+
+/**
+ * Keep-side premium by size: how much harder it is to prise a player out of a
+ * bigger club. Multiplies the seller's reservation.
+ */
+export const CLUB_SIZE_KEEP_PREMIUM: Record<"giant" | "big" | "mid" | "small", number> = {
+  giant: 0.3, big: 0.15, mid: 0, small: 0,
+};
+
+/**
+ * Seasons in a row a club's reputation rank has to point at a different size
+ * before it moves one class. Reputation itself moves slowly, so a club needs a
+ * sustained run of results to change size: about a decade or more end to end.
+ */
+export const CLUB_SIZE_DRIFT_SEASONS = 5;
+

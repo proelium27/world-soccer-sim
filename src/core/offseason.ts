@@ -63,6 +63,7 @@ import { assignConferences } from "./conferences.js";
 import { applyPendingCompetitions } from "./worldEdit.js";
 import { isStructuralChange, isValidRestructure, restructureWorld } from "./worldRestructure.js";
 import { seedReputations } from "./teams/reputationSeed.js";
+import { seedClubSizes, driftClubSizes, sizeOf } from "./teams/clubSize.js";
 import { updateHype } from "./finance/hype.js";
 import {
   settleSeasonEnd, chargeSeasonStart, wageBill, financeScaleFor, creditTeam, saleSurplusAfter,
@@ -708,7 +709,7 @@ export function simOffseasonReporting(
       const isUser = t.tid === league.meta.userTid;
       const budget = settleSeasonEnd(
         t.budget, rank, t.hype, t.scoutingSpend, scale, divisionSize,
-        isUser ? (t.saleSurplus ?? 0) : undefined,
+        isUser ? (t.saleSurplus ?? 0) : undefined, sizeOf(t),
       );
       // The user's sale surplus shrinks to what is still above the line (see
       // capCredit); AI clubs never carry the field.
@@ -829,6 +830,9 @@ export function simOffseasonReporting(
       });
       return { ...t, reputation: stepReputation(teamReputation(t), target) };
     });
+    // Club size drifts toward where the new reputations rank each club in its
+    // country, one class at a time (core/teams/clubSize.ts). Zero rng draws.
+    teams = driftClubSizes(teams, league.competitions);
   }
 
   // 3.65. League settings queued in God Mode take over here: after the swap
@@ -865,7 +869,7 @@ export function simOffseasonReporting(
       ({ teams, players, activeLoans } = r);
       // New clubs get the reputation world creation would have given them: where
       // their squad ranks in their division. Clubs that have one keep it.
-      teams = seedReputations(teams, r.competitions, players);
+      teams = seedClubSizes(seedReputations(teams, r.competitions, players), r.competitions);
       const gone = r.dissolved;
       league = {
         ...rest,

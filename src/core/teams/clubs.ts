@@ -8,6 +8,7 @@ import type { Player, Position } from "../players/types.js";
 import {
   HYPE_INITIAL, SCOUTING_SPEND_DEFAULT, difficultyProfile, type Difficulty,
 } from "../constants.js";
+import type { ClubSize } from "./clubSize.js";
 import { chargeSeasonStart, wageBill, financeScale } from "../finance/budget.js";
 import { clampScoutingSpend } from "../finance/scouting.js";
 
@@ -1097,6 +1098,20 @@ export interface StoredTeam {
    * Read it through `teamReputation`.
    */
   reputation?: number;
+  /**
+   * How big a club this is in its own country: giant, big, mid or small
+   * (core/teams/clubSize.ts). Hidden. Sets a season income bonus and the squad
+   * level the AI defends, and moves one class at a time when the club's
+   * reputation rank in its country disagrees with it for several seasons in a
+   * row. Optional: seeded at world creation, roster import and migration.
+   */
+  size?: ClubSize;
+  /**
+   * Seasons in a row the club's reputation has pointed above (+) or below (-)
+   * its size. Reaching CLUB_SIZE_DRIFT_SEASONS either way moves the size one
+   * class and resets this. Absent reads as 0.
+   */
+  sizeDrift?: number;
   /**
    * The scouting spend locked in for the *current* season: deducted from
    * budget at season-end settlement, lowers transfer valuation noise, and

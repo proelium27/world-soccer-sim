@@ -1,4 +1,6 @@
 import type { Player } from "../players/types.js";
+import { sizeKeepPremium } from "../teams/clubSize.js";
+import { CLUB_SIZE_HUNGER_MAX, CLUB_SIZE_HUNGER_PER_POINT } from "../constants.js";
 import type { ClubContext } from "./clubContext.js";
 import { trueTransferValue } from "../finance/valuation.js";
 import { ROSTER_COMPOSITION } from "../constants.js";
@@ -58,7 +60,13 @@ export interface ClubValuation {
   timelineMult: number;
   /** ≤1 penalty when the deal is large relative to a cautious club's budget. */
   affordabilityMult: number;
-  /** base × needMult × timelineMult × affordabilityMult, never negative. */
+  /**
+   * Club size (core/teams/clubSize.ts). Buying: >1 when the club sits below the
+   * squad level its size defends and he would lift its squad. Keeping: >1 at a
+   * big club, which is harder to prise a player out of. 1 otherwise.
+   */
+  sizeMult: number;
+  /** base × needMult × timelineMult × affordabilityMult × sizeMult, never negative. */
   value: number;
 }
 
@@ -183,8 +191,31 @@ export function evaluatePlayerForClub(
   // spending decision at all — see ValuationSide.
   const affordabilityMult =
     side === "keep" ? 1 : affordabilityMultiplier(player, ctx, base);
-  const value = Math.max(0, base * needMult * timelineMult * affordabilityMult);
-  return { base, needMult, timelineMult, affordabilityMult, value };
+  const sizeMult = sizeMultiplier(player, ctx, side);
+  const value = Math.max(0, base * needMult * timelineMult * affordabilityMult * sizeMult);
+  return { base, needMult, timelineMult, affordabilityMult, sizeMult, value };
+}
+
+/**
+ * Club size's pull on a valuation (core/teams/clubSize.ts).
+ *
+ * Buying: a club below the squad level its size defends values a player who
+ * would lift its squad (OVR above its current squad strength) at
+ * 1 + CLUB_SIZE_HUNGER_PER_POINT per point it is short, up to
+ * CLUB_SIZE_HUNGER_MAX. This is the counterweight to needMultiplier, which
+ * prices an upgrade over the club's OWN weakest starter and so, on its own,
+ * values the same star more at a weaker club (measured: a 90 striker is worth
+ * ~1.36x to a mid-table side and ~1.12x to a top one). Without it nothing
+ * stopped big clubs fading: docs/realism-audit.md.
+ *
+ * Keeping: a bigger club holds out for more (CLUB_SIZE_KEEP_PREMIUM).
+ */
+function sizeMultiplier(player: Player, ctx: ClubContext, side: ValuationSide): number {
+  const size = ctx.size ?? "mid";
+  if (side === "keep") return 1 + sizeKeepPremium(size);
+  const gap = ctx.sizeGap ?? 0;
+  if (gap <= 0 || player.ovr <= ctx.squadStrength) return 1;
+  return 1 + Math.min(CLUB_SIZE_HUNGER_MAX, CLUB_SIZE_HUNGER_PER_POINT * gap);
 }
 
 /** Convenience: just the club-relative value (see evaluatePlayerForClub). */
