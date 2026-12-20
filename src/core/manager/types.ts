@@ -9,6 +9,7 @@
 import { MANAGER_START_CONFIDENCE } from "../constants.js";
 import { isSpectatorTid } from "../spectator.js";
 import type { SeasonVerdict } from "./confidence.js";
+import type { SeasonResults } from "./careerResults.js";
 
 /**
  * One spell in charge of one club, oldest first. Raw results, not a derived
@@ -86,6 +87,33 @@ export interface ManagerVerdictRecord extends SeasonVerdict {
   previousConfidence: number;
 }
 
+/**
+ * One season's board verdict and your league results, kept for the Manager
+ * History page. `lastVerdict` only ever holds the newest verdict and `played`
+ * is cleared at every rollover, so before this existed both were thrown away.
+ *
+ * Written by `reviewSeason` alongside `lastVerdict`, so a season the board never
+ * judged (a jumped season, a pre-board save) has no entry, and the page reads
+ * that absence as "not recorded" rather than guessing.
+ */
+export interface ManagerSeasonLog {
+  season: number;
+  /** The club judged. */
+  tid: number;
+  /** Where the board expected the club to finish, and out of how many. */
+  expectedRank: number;
+  clubs: number;
+  /** Confidence before and after the verdict. */
+  previousConfidence: number;
+  confidence: number;
+  sacked: boolean;
+  /**
+   * Your league results that season, summarised (see careerResults.ts).
+   * Optional: absent on an entry written before it existed.
+   */
+  results?: SeasonResults;
+}
+
 export interface ManagerState {
   /**
    * The board's confidence in you at your current club, 0-100. Falls when you
@@ -133,6 +161,12 @@ export interface ManagerState {
    * for anything before this existed. Read through `clubInterests`.
    */
   interests?: number[];
+  /**
+   * Every board verdict, oldest first (see `ManagerSeasonLog`). Optional and
+   * deliberately not backfilled: absent or missing a season means that season
+   * was never recorded, which the history page says plainly.
+   */
+  seasonLog?: ManagerSeasonLog[];
 }
 
 /**

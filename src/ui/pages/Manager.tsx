@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useLeague } from "../context/LeagueContext.js";
 import { ClubCrest } from "../components/ClubCrest.js";
 import { seasonYear, ordinal } from "../format.js";
@@ -261,7 +261,10 @@ export function Manager() {
         onNation={(nation, on) => { void setNationInterestAction(nation, on); }}
       />
 
-      <h5 className="mt-4">Career</h5>
+      <div className="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mt-4">
+        <h5>Career</h5>
+        <Link to="/manager/history" className="small">Full manager history</Link>
+      </div>
       <div className="table-responsive">
         <table className="table table-sm align-middle">
           <thead>

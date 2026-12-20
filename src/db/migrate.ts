@@ -870,6 +870,11 @@ function migrateFields(league: LeagueStore): LeagueStore {
     // tournaments they never picked a squad for. An existing dynasty can take a
     // national job the next time one is offered, which is the following
     // offseason at the latest.
+    // `campaignLog` here and `manager.seasonLog` below are left absent on
+    // purpose, not backfilled: the board's past verdicts and a past season's
+    // individual results were never stored, so there is nothing true to
+    // reconstruct, and the Manager History page reads a missing season as
+    // "not recorded" (core/manager/careerHistory.ts).
     nationalManager: anyVersion.nationalManager ?? emptyNationalManagerState(),
     // God Mode sandbox editing defaults off for any save that predates it.
     godMode: anyVersion.godMode ?? false,

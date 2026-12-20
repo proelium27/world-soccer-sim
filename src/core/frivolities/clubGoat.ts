@@ -77,7 +77,22 @@ export interface ClubGoatRow {
  *   its own decision.
  */
 export function clubStint(career: CareerRow, tid: number): CareerRow | null {
-  const seasons = career.seasons.filter((s) => s.tid === tid);
+  const narrowed = narrowCareer(career, (s) => s.tid === tid);
+  return narrowed && { ...narrowed, tid, clubs: [tid] };
+}
+
+/**
+ * One career narrowed to the season lines `keep` accepts, scored the way a club
+ * board scores one: `clubStint` is this with "seasons at one club", and the
+ * Manager History page uses it with "seasons at a club while you ran it". One
+ * definition, so the two can never disagree about what a stint is worth.
+ * Null if he made no appearance in any kept season.
+ */
+export function narrowCareer(
+  career: CareerRow,
+  keep: (season: CareerRow["seasons"][number]) => boolean,
+): CareerRow | null {
+  const seasons = career.seasons.filter(keep);
   const played = seasons.filter((s) => s.apps > 0);
   if (played.length === 0) return null;
 
@@ -86,10 +101,12 @@ export function clubStint(career: CareerRow, tid: number): CareerRow | null {
   for (const s of played) {
     if (s.ovr > peakOvr) { peakOvr = s.ovr; peakSeason = s.season; }
   }
+  const clubs: number[] = [];
+  for (const s of played) if (!clubs.includes(s.tid)) clubs.push(s.tid);
 
   return {
     ...career,
-    tid,
+    tid: played[played.length - 1].tid,
     seasonsPlayed: played.length,
     firstSeason: played[0].season,
     lastSeason: played[played.length - 1].season,
@@ -103,7 +120,7 @@ export function clubStint(career: CareerRow, tid: number): CareerRow | null {
     caps: 0,
     intlGoals: 0,
     intlTitles: 0,
-    clubs: [tid],
+    clubs,
     seasons,
   };
 }

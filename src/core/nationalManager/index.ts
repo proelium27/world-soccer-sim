@@ -135,6 +135,20 @@ export function reviewNationalCampaign(league: LeagueStore): LeagueStore {
           nation,
           previousConfidence: updated.confidence,
         },
+        // Display-only record for the history page; nothing reads it back.
+        campaignLog: [
+          ...(updated.campaignLog ?? []),
+          {
+            season: league.season,
+            nation,
+            competition: campaign.competition,
+            expectedRank: verdict.expectedRank,
+            nations: verdict.nations,
+            previousConfidence: updated.confidence,
+            confidence: verdict.confidence,
+            sacked: verdict.sacked,
+          },
+        ],
       };
       if (verdict.sacked) sackedNow = true;
     }
@@ -171,4 +185,5 @@ export function reviewNationalCampaign(league: LeagueStore): LeagueStore {
   });
 
   return { ...out, nationalManager: { ...after, offers } };
+
 }

@@ -311,7 +311,10 @@ export function NTFederation() {
 
       {stints.length > 0 && (
         <>
-          <h5 className="mt-4">Career</h5>
+          <div className="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mt-4">
+            <h5>Career</h5>
+            <Link to="/manager/history" className="small">Full manager history</Link>
+          </div>
           <div className="table-responsive">
             <table className="table table-sm align-middle">
               <thead>

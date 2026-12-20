@@ -57,7 +57,8 @@ export function Sidebar({ open, onNavigate }: SidebarProps) {
       {!spectating && (
         <>
           <div className="nav-section">Team</div>
-          <NavLink to="/manager" className="nav-link" onClick={onNavigate}>Manager</NavLink>
+          <NavLink to="/manager" end className="nav-link" onClick={onNavigate}>Manager</NavLink>
+          <NavLink to="/manager/history" className="nav-link" onClick={onNavigate}>Manager History</NavLink>
           <NavLink to="/roster" className="nav-link" onClick={onNavigate}>Roster</NavLink>
           <NavLink to="/transfers" className="nav-link" onClick={onNavigate}>Transfers</NavLink>
           <NavLink to="/watchlist" className="nav-link" onClick={onNavigate}>Watchlist</NavLink>

@@ -35,6 +35,7 @@ import { currentStint, type ManagerState } from "./types.js";
 import { judgePlayoffSeason } from "./playoffExpectation.js";
 import { judgeContinentalRun, judgeQualification } from "./continentalExpectation.js";
 import { pointsDeductionMap } from "../finance/debt.js";
+import { summarizeResults } from "./careerResults.js";
 
 export * from "./types.js";
 export * from "./expectation.js";
@@ -250,6 +251,21 @@ export function reviewSeason(input: ReviewInput): ManagerReview {
       lastVerdict: {
         ...verdict, sacked, season: league.season, previousConfidence: manager.confidence,
       },
+      // The history page's record of this verdict. Display-only: nothing reads
+      // it back into the sim.
+      seasonLog: [
+        ...(manager.seasonLog ?? []),
+        {
+          season: league.season,
+          tid: userTid,
+          expectedRank: mine.expectedRank,
+          clubs: mine.clubs,
+          previousConfidence: manager.confidence,
+          confidence: verdict.confidence,
+          sacked,
+          results: summarizeResults(played, userTid),
+        },
+      ],
     },
     verdict: { ...verdict, sacked },
   };
