@@ -295,10 +295,17 @@ describe("simArchive career windows", () => {
     // handed the whole career reports. The stats compared are his full
     // `Player.stats`, which is what a living profile showed the day before.
     const full = simThrough(aged, "season", mulberry32(24));
-    const whole = simOffseasonReporting(full, mulberry32(25)).report.retireeCareers;
+    // Whether this small world retires anyone archive-worthy in one offseason
+    // is a coin flip on the draw, and it flips whenever the market moves the
+    // world (an awards retune did). Take the first offseason seed that does,
+    // so the case never goes vacuous on one unlucky draw.
+    const offseasonSeed = [25, 26, 27, 28, 29, 30, 31, 32].find(
+      (s) => simOffseasonReporting(full, mulberry32(s)).report.retireeCareers.length > 0,
+    ) ?? 25;
+    const whole = simOffseasonReporting(full, mulberry32(offseasonSeed)).report.retireeCareers;
 
     const { payload, careers } = detachCareer(full);
-    const { league: result, report } = simOffseasonReporting(payload, mulberry32(25));
+    const { league: result, report } = simOffseasonReporting(payload, mulberry32(offseasonSeed));
     const stitched = reattachRetireeCareers(
       report.retireeCareers, careers, result.retiredPlayers,
     );

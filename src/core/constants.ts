@@ -3652,8 +3652,8 @@ export const POTY_ASSIST_WEIGHT: Record<"GK" | "DEF" | "MID" | "FWD", number> = 
  * ovr rank among the world's keepers fell from 5 to 15.
  *
  * **Attackers (AM, W, ST) add nothing**, so their Team of the Season score IS
- * the Player of the Season score. That is what makes a forward who wins his
- * league's Player of the Season the best at his position by construction.
+ * the `potyScore`. (The league's Player of the Season is no longer picked on
+ * that number; it comes out of the XI itself, see `pickPlayerOfSeason`.)
  */
 export const TOTS_POSITION_WORK: Record<
   "GK" | "CB" | "FB" | "DM" | "CM" | "AM" | "W" | "ST",
@@ -3668,6 +3668,40 @@ export const TOTS_POSITION_WORK: Record<
   W: { defendingPerGame: 0, savePct: 0 },
   ST: { defendingPerGame: 0, savePct: 0 },
 };
+
+/**
+ * League awards' club-finish term (`leagueAwardScore` in core/awards.ts): every
+ * player's Team of the Season and Player of the Season score gets this x his
+ * club's finish squared, where finish runs 1 for the champion to 0 for last
+ * (`clubFinishScores`, in the table's own order, scaled by its size). The world
+ * awards' version is WORLD_AWARD_LEAGUE_TITLE_BONUS, which only the champion
+ * gets; this one is graded, so the runner-up gets most of it and mid-table
+ * clubs little. Squared so the bonus concentrates at the top: 2nd of 20 gets
+ * 0.90, 5th gets 0.62, 10th 0.28.
+ *
+ * Worth 1 point (about 12 goals by a forward at 0.08 each), against an
+ * average match rating that spreads about +-1 between players. Sized on the
+ * realism audit's scripts (scripts/realismAudit.ts, cause 3 of its report),
+ * Big 5 top flights, 4 seeds x 4 seasons, with POTS_SPREAD_SHRINK alongside:
+ * Team of the Season places from bottom-half clubs 13.5% -> 1.9%, champion's
+ * players per XI 2.36 -> 4.10 (real football: near zero and 3-5), with the
+ * XI's ovr percentile at its position unchanged at 0.87. 0.5 halves the
+ * bottom-half share and stops at ~2.9 per XI; 1.5 reaches 4.5 per XI but
+ * drops the Golden Boot winner out of the XI far more often (70% -> 50%).
+ */
+export const LEAGUE_AWARD_CLUB_FINISH_WEIGHT = 1;
+
+/**
+ * Player of the Season is the Team of the Season member furthest above his
+ * position's mean, in units of a spread that is this share his own position's
+ * standard deviation and the rest the league-wide one. 0 is raw points (the
+ * widest-spread position, striker, wins nearly every year); 1 is fully
+ * per-position (strikers under one winner in five). See `pickPlayerOfSeason`.
+ * Measured with LEAGUE_AWARD_CLUB_FINISH_WEIGHT, same runs: POTS a striker
+ * 96% -> 39% (real PFA: 1 in 10), his club top 3 59% -> 84%. 0.25 leaves
+ * strikers on ~45%, 0.75 drops them to ~20%.
+ */
+export const POTS_SPREAD_SHRINK = 0.5;
 
 /**
  * The save percentage an average qualified keeper posts (measured 0.668, sd

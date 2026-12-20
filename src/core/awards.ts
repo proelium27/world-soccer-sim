@@ -1,5 +1,6 @@
 import type { Player, Position, SeasonStats } from "./players/types.js";
-import { AWARD_OVR_BASELINE, TOTS_KEEPER_SAVE_PCT_BASELINE } from "./constants.js";
+import { compareStandingsRows, type StandingsRow } from "./standings.js";
+import { AWARD_OVR_BASELINE, TOTS_KEEPER_SAVE_PCT_BASELINE, POTS_SPREAD_SHRINK } from "./constants.js";
 import { DEFAULT_AWARD_FORMULA, type AwardFormula } from "./awardFormula.js";
 
 export type PositionGroup = "GK" | "DEF" | "MID" | "FWD";
@@ -176,32 +177,9 @@ export function totsScore(
     + (savePct - TOTS_KEEPER_SAVE_PCT_BASELINE) * work.savePct;
 }
 
-function pickPlayerOfSeason(
-  entries: { player: Player; stats: SeasonStats }[],
-  season: number,
-  f: AwardFormula,
-): number | null {
-  const qualified = entries.filter((e) => e.stats.appearances >= f.minAppearances);
-  const pool = qualified.length > 0 ? qualified : entries;
-  if (pool.length === 0) return null;
-  let best = pool[0];
-  let bestScore = potyScore(best.player, best.stats, season, f);
-  for (const e of pool.slice(1)) {
-    const score = potyScore(e.player, e.stats, season, f);
-    const bestGA = best.stats.goals + best.stats.assists;
-    const ga = e.stats.goals + e.stats.assists;
-    if (
-      score > bestScore ||
-      (score === bestScore && (ga > bestGA || (ga === bestGA && e.player.pid < best.player.pid)))
-    ) {
-      best = e;
-      bestScore = score;
-    }
-  }
-  return best.player.pid;
-}
+type Entry = { player: Player; stats: SeasonStats };
 
-function pickGoldenBoot(entries: { player: Player; stats: SeasonStats }[]): number | null {
+function pickGoldenBoot(entries: Entry[]): number | null {
   const scorers = entries.filter((e) => e.stats.goals > 0);
   if (scorers.length === 0) return null;
   let best = scorers[0];
@@ -220,11 +198,46 @@ function pickGoldenBoot(entries: { player: Player; stats: SeasonStats }[]): numb
   return best.player.pid;
 }
 
+/**
+ * How well each club finished its league, 0 (last) to 1 (top), for the league
+ * awards' club-finish term. Ranked the way the table was decided
+ * (`compareStandingsRows`: group first, so a split division's bottom-group
+ * clubs stay below its top group whatever their points), and scaled by the
+ * table's own size, so a 10-club league and a 30-club league both run 0 to 1.
+ * The recorded champion always reads 1, which only matters where a title
+ * playoff crowned someone other than the club that topped the table.
+ */
+export function clubFinishScores(
+  table: readonly StandingsRow[],
+  championTid: number | undefined,
+): Map<number, number> {
+  const ranked = [...table].sort(compareStandingsRows);
+  const n = ranked.length;
+  const out = new Map<number, number>();
+  ranked.forEach((r, i) => out.set(r.tid, n > 1 ? 1 - i / (n - 1) : 1));
+  if (championTid !== undefined && out.has(championTid)) out.set(championTid, 1);
+  return out;
+}
+
+/**
+ * A player's league-award score: his Team of the Season score plus what his
+ * club's finish is worth (`AwardFormula.clubFinishWeight` x finish squared, so
+ * the bonus sits mostly with the top few clubs). A club with no recorded finish
+ * scores 0 on the term.
+ */
+function leagueAwardScore(
+  e: Entry, season: number, f: AwardFormula, clubFinish: ReadonlyMap<number, number> | undefined,
+): number {
+  const finish = clubFinish?.get(e.stats.tid) ?? 0;
+  return totsScore(e.player, e.stats, season, f) + f.clubFinishWeight * finish * finish;
+}
+
 function pickTeamOfSeason(
-  entries: { player: Player; stats: SeasonStats }[],
+  entries: Entry[],
   formation: Position[],
   season: number,
   f: AwardFormula,
+  clubFinish: ReadonlyMap<number, number> | undefined,
 ): (number | null)[] {
   const used = new Set<number>();
   return formation.map((slotPos) => {
@@ -244,14 +257,91 @@ function pickTeamOfSeason(
     used.add(best.player.pid);
     return best.player.pid;
 
-    function scoreForSlot(e: { player: Player; stats: SeasonStats }): number {
+    function scoreForSlot(e: Entry): number {
       const qualifies = e.stats.appearances >= f.minAppearances;
       // Qualified players always outrank unqualified ones; within each group,
-      // rank by totsScore. Keeps every slot filled even when a thin position
-      // has no one over the appearances bar.
-      return (qualifies ? 1000 : 0) + totsScore(e.player, e.stats, season, f);
+      // rank by the league-award score. Keeps every slot filled even when a
+      // thin position has no one over the appearances bar.
+      return (qualifies ? 1000 : 0) + leagueAwardScore(e, season, f, clubFinish);
     }
   });
+}
+
+/**
+ * Player of the Season: the Team of the Season member who stood furthest above
+ * the rest of the league at his own position.
+ *
+ * Each member's league-award score is measured against the qualified players at
+ * his position, as (score - position mean) / spread. That is what stops the
+ * award being a goals award: a striker's score spreads far wider than a
+ * centre-back's because goals swing it, so the top striker always sat furthest
+ * above everyone in raw points. The spread is halfway between his position's
+ * own standard deviation and the league-wide one (`POTS_SPREAD_SHRINK`). Fully
+ * per-position over-corrects (strikers fall to under one winner in five, and
+ * the thinnest positions win on the strength of a small, tight group), and the
+ * world awards' fully normalized version was reverted for costing winner
+ * quality. Here quality is guarded twice: only an XI member can win, and his
+ * score still carries the ovr term.
+ *
+ * Picked from the XI, so the Player of the Season is in the Team of the Season
+ * by construction rather than by tuning.
+ */
+function pickPlayerOfSeason(
+  entries: Entry[],
+  xi: (number | null)[],
+  season: number,
+  f: AwardFormula,
+  clubFinish: ReadonlyMap<number, number> | undefined,
+): number | null {
+  const qualified = entries.filter((e) => e.stats.appearances >= f.minAppearances);
+  const field = qualified.length > 0 ? qualified : entries;
+  const byPid = new Map(entries.map((e) => [e.player.pid, e]));
+  const members = xi.flatMap((pid) => (pid === null ? [] : [byPid.get(pid)!]));
+  const qualifiedMembers = members.filter((e) => e.stats.appearances >= f.minAppearances);
+  const pool = qualifiedMembers.length > 0 ? qualifiedMembers : members;
+  if (pool.length === 0) return null;
+
+  const score = new Map(field.map((e) => [e.player.pid, leagueAwardScore(e, season, f, clubFinish)]));
+  const byPos = new Map<Position, number[]>();
+  for (const e of field) {
+    const list = byPos.get(e.player.pos);
+    if (list) list.push(score.get(e.player.pid)!);
+    else byPos.set(e.player.pos, [score.get(e.player.pid)!]);
+  }
+  const mean = new Map<Position, number>();
+  const sd = new Map<Position, number>();
+  let pooledSq = 0;
+  for (const [pos, xs] of byPos) {
+    const m = xs.reduce((a, b) => a + b, 0) / xs.length;
+    const sq = xs.reduce((a, b) => a + (b - m) ** 2, 0);
+    mean.set(pos, m);
+    sd.set(pos, Math.sqrt(sq / xs.length));
+    pooledSq += sq;
+  }
+  const pooled = Math.sqrt(pooledSq / field.length);
+
+  const standing = (e: Entry): number => {
+    const s = score.get(e.player.pid) ?? leagueAwardScore(e, season, f, clubFinish);
+    const m = mean.get(e.player.pos) ?? s;
+    const spread = POTS_SPREAD_SHRINK * (sd.get(e.player.pos) ?? pooled) + (1 - POTS_SPREAD_SHRINK) * pooled;
+    return spread > 0 ? (s - m) / spread : 0;
+  };
+
+  let best = pool[0];
+  let bestStanding = standing(best);
+  for (const e of pool.slice(1)) {
+    const st = standing(e);
+    const bestGA = best.stats.goals + best.stats.assists;
+    const ga = e.stats.goals + e.stats.assists;
+    if (
+      st > bestStanding ||
+      (st === bestStanding && (ga > bestGA || (ga === bestGA && e.player.pid < best.player.pid)))
+    ) {
+      best = e;
+      bestStanding = st;
+    }
+  }
+  return best.player.pid;
 }
 
 /**
@@ -262,22 +352,26 @@ function pickTeamOfSeason(
  * (backfilling old saves that predate this feature).
  *
  * `formula` is the save's award formula (God Mode can edit it); omitted, the
- * shipped weights apply.
+ * shipped weights apply. `clubFinish` is `clubFinishScores` for the
+ * competition; omitted (old-save backfill, which has no reliable table for a
+ * season that predates the record), every club scores 0 on the finish term.
  */
 export function computeSeasonAwards(
   players: Player[],
   season: number,
   formula: AwardFormula = DEFAULT_AWARD_FORMULA,
+  clubFinish?: ReadonlyMap<number, number>,
 ): SeasonAwards {
-  const entries: { player: Player; stats: SeasonStats }[] = [];
+  const entries: Entry[] = [];
   for (const player of players) {
     const stats = statsFor(player, season);
     if (stats && stats.appearances > 0) entries.push({ player, stats });
   }
 
+  const teamOfSeason = pickTeamOfSeason(entries, TOTS_SLOTS, season, formula, clubFinish);
   return {
-    playerOfSeasonPid: pickPlayerOfSeason(entries, season, formula),
+    playerOfSeasonPid: pickPlayerOfSeason(entries, teamOfSeason, season, formula, clubFinish),
     goldenBootPid: pickGoldenBoot(entries),
-    teamOfSeason: pickTeamOfSeason(entries, TOTS_SLOTS, season, formula),
+    teamOfSeason,
   };
 }

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  computeSeasonAwards, positionGroup, potyScore, totsScore, TOTS_SLOTS,
+  computeSeasonAwards, clubFinishScores, positionGroup, potyScore, totsScore, TOTS_SLOTS,
 } from "../../src/core/awards.js";
 import { emptySeasonStats, type Player, type Position } from "../../src/core/players/types.js";
 
@@ -164,5 +164,71 @@ describe("Team of the Season: a formula per position", () => {
   it("reads a keeper who faced no shots as average rather than docking him", () => {
     const idle = withStats(player({ pid: 1, pos: "GK" }), { goalsAgainst: 0, saves: 0 });
     expect(totsScore(idle, idle.stats[0], SEASON)).toBeCloseTo(potyScore(idle, idle.stats[0], SEASON), 10);
+  });
+});
+
+describe("league awards favour clubs that finished well", () => {
+  const row = (tid: number, points: number, played = 38) =>
+    ({ tid, played, won: 0, drawn: 0, lost: 0, gf: 0, ga: 0, gd: 0, points });
+  const onClub = (p: Player, tid: number): Player =>
+    ({ ...p, stats: p.stats.map((s) => ({ ...s, tid })) }) as Player;
+
+  it("scores finish from 1 (top) to 0 (bottom) in table order", () => {
+    const f = clubFinishScores([row(2, 40), row(1, 80), row(3, 70)], undefined);
+    expect(f.get(1)).toBe(1);
+    expect(f.get(3)).toBe(0.5);
+    expect(f.get(2)).toBe(0);
+  });
+
+  it("keeps a split table's bottom group below its top group, whatever the points", () => {
+    // Club 3 finished top of the relegation group with more points than club 2
+    // managed in the championship group; it still finished below him.
+    const f = clubFinishScores(
+      [{ ...row(1, 70), group: 0 }, { ...row(2, 40), group: 0 }, { ...row(3, 50), group: 1 }],
+      undefined,
+    );
+    expect(f.get(2)).toBeGreaterThan(f.get(3)!);
+    expect(f.get(3)).toBe(0);
+  });
+
+  it("gives a title-playoff champion the full score", () => {
+    const f = clubFinishScores([row(1, 80), row(2, 60), row(3, 40)], 2);
+    expect(f.get(2)).toBe(1);
+  });
+
+  it("hands an even Team of the Season slot to the player at the better club", () => {
+    const a = onClub(player({ pid: 1, pos: "ST", goals: 20 }), 1);
+    const b = onClub(player({ pid: 2, pos: "ST", goals: 20 }), 2);
+    const finish = clubFinishScores([row(1, 40), row(2, 80)], undefined);
+    const st = TOTS_SLOTS.indexOf("ST");
+    expect(computeSeasonAwards([a, b], SEASON, undefined, finish).teamOfSeason[st]).toBe(2);
+  });
+
+  it("always picks the Player of the Season from the Team of the Season", () => {
+    const pool: Player[] = [];
+    let pid = 1;
+    for (const pos of ["GK", "CB", "FB", "DM", "CM", "AM", "W", "ST"] as Position[]) {
+      for (let i = 0; i < 6; i++) {
+        pool.push(onClub(player({
+          pid, pos, ovr: 70 + ((pid * 7) % 20), goals: (pid * 5) % 25, assists: (pid * 3) % 12,
+          avgRating: 6 + ((pid * 11) % 15) / 10,
+        }), pid % 5));
+        pid++;
+      }
+    }
+    const finish = clubFinishScores([0, 1, 2, 3, 4].map((t) => row(t, 20 + 10 * t)), undefined);
+    const a = computeSeasonAwards(pool, SEASON, undefined, finish);
+    expect(a.teamOfSeason).toContain(a.playerOfSeasonPid);
+  });
+
+  it("doesn't give Player of the Season to the top scorer just for out-scoring a centre-back", () => {
+    // Strikers' scores spread wide on goals; the best one is a little above a
+    // wide field. The best centre-back is far above a tight one.
+    const pool: Player[] = [];
+    let pid = 1;
+    for (const g of [30, 27, 25, 22, 20, 15, 10, 5]) pool.push(player({ pid: pid++, pos: "ST", goals: g, avgRating: 6.8 }));
+    pool.push(player({ pid: 100, pos: "CB", avgRating: 7.6 }));
+    for (let i = 0; i < 7; i++) pool.push(player({ pid: pid++, pos: "CB", avgRating: 6.6 }));
+    expect(computeSeasonAwards(pool, SEASON).playerOfSeasonPid).toBe(100);
   });
 });

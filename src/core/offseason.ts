@@ -37,7 +37,7 @@ import { enforceDivisionCeilings } from "./ai/divisionCeiling.js";
 import { reconcileScoutingObserved } from "./scouting/potentialFog.js";
 import { processLoanReturns, runAILoanMarket } from "./loans.js";
 import { computeStandings, computeTeamSeasonStats, type SeasonHistoryEntry, type StandingsRow, type TeamSeasonStats } from "./standings.js";
-import { computeSeasonAwards, type SeasonAwards } from "./awards.js";
+import { computeSeasonAwards, clubFinishScores, type SeasonAwards } from "./awards.js";
 import { computeWorldAwards } from "./worldAwards.js";
 import { resolveAwardFormula, type AwardFormula } from "./awardFormula.js";
 import { snapshotAwardWinners } from "./awardWinners.js";
@@ -99,11 +99,20 @@ function awardsByCompetition(
   competitions: Competition[],
   season: number,
   formula: AwardFormula,
+  tablesByCompId: ReadonlyMap<number, StandingsRow[]>,
+  titleWinners: ReadonlyMap<number, number>,
 ): Record<number, SeasonAwards> {
   const result: Record<number, SeasonAwards> = {};
   for (const comp of competitions) {
     const roster = new Set(teams.filter((t) => t.compId === comp.id).flatMap((t) => t.roster));
-    result[comp.id] = computeSeasonAwards(players.filter((p) => roster.has(p.pid)), season, formula);
+    // The champion step 3.5 records (championTidByCompId for a top flight,
+    // lowerChampionTidByCompId for a lower division's title playoff): the
+    // playoff's winner where there was one, else the table's top club. Same
+    // rule awardPreview reads back off the stored entry, so the two agree.
+    const table = tablesByCompId.get(comp.id) ?? [];
+    const champion = titleWinners.get(comp.id) ?? (comp.tier === 1 ? table[0]?.tid : undefined);
+    const finish = clubFinishScores(table, champion);
+    result[comp.id] = computeSeasonAwards(players.filter((p) => roster.has(p.pid)), season, formula, finish);
   }
   return result;
 }
@@ -371,6 +380,7 @@ export function simOffseasonReporting(
   const awardFormula = resolveAwardFormula(league.awardFormula);
   const awards = awardsByCompetition(
     league.players, league.teams, league.competitions, endingSeason, awardFormula,
+    tablesByCompId, titleChampions(titlePlayoffs),
   );
 
   // 0. Proactive AI contract renewals (cross-division: a club's own player,
