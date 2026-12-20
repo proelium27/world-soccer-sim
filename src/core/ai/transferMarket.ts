@@ -75,6 +75,45 @@ export interface MarketRound {
   wageShare: number;
 }
 
+/**
+ * Rosters as they stood when `window` opened: every permanent move already
+ * logged for it (earlier rounds, the user's deals) is undone, newest first.
+ * Only the club contexts read this; nothing is written back. Loans and
+ * free-agent signings are left alone.
+ */
+export function windowOpenTeams(
+  teams: StoredTeam[],
+  transfers: CompletedTransfer[],
+  season: number,
+  window: TransferWindowKind,
+): StoredTeam[] {
+  const rosters = new Map<number, number[]>();
+  const rosterOf = (tid: number): number[] | undefined => {
+    let r = rosters.get(tid);
+    if (!r) {
+      const t = teams.find((x) => x.tid === tid);
+      if (!t) return undefined;
+      r = [...t.roster];
+      rosters.set(tid, r);
+    }
+    return r;
+  };
+  for (let i = transfers.length - 1; i >= 0; i--) {
+    const t = transfers[i];
+    if (t.season !== season || t.window !== window) continue;
+    if (t.loanSeasons || t.loanReturn || t.fromTid < 0 || t.toTid < 0) continue;
+    const to = rosterOf(t.toTid);
+    const from = rosterOf(t.fromTid);
+    if (!to || !from) continue;
+    const at = to.indexOf(t.pid);
+    if (at < 0) continue;
+    to.splice(at, 1);
+    if (!from.includes(t.pid)) from.push(t.pid);
+  }
+  if (rosters.size === 0) return teams;
+  return teams.map((t) => (rosters.has(t.tid) ? { ...t, roster: rosters.get(t.tid)! } : t));
+}
+
 /** One evaluation-driven deal the market has decided is worth executing. */
 interface Candidate {
   pid: number;
@@ -145,7 +184,15 @@ export function runAITransferMarket(
   round?: MarketRound,
 ): AITransferResult {
   let clauses = clauseCtx?.clauses ?? [];
-  const contexts = deriveLeagueContexts({ teams, players, season, played, competitions });
+  // A round judges every club as it stood when the window opened, the way the
+  // single winter market used to. Reading live rosters instead let a club that
+  // sold on MD19 see a fresh positional gap on MD20 and buy a replacement at
+  // the seller's bare reservation, which set off the next sale: measured on
+  // seed 1, that chain doubled AI winter deals (437 to 935 a season) and the
+  // extra churn lifted the next summer market 36%. Live rosters still decide
+  // who can actually be sold and whether a deal fits.
+  const contextTeams = round ? windowOpenTeams(teams, transfers, season, window) : teams;
+  const contexts = deriveLeagueContexts({ teams: contextTeams, players, season, played, competitions });
   const playerMap = new Map(players.map((p) => [p.pid, p]));
   const canRegister = registrationChecker(teams, competitions, (pid) => playerMap.get(pid), season);
   const jitter = mulberry32(seed);
