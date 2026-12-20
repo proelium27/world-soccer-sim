@@ -37,7 +37,7 @@ import { enforceDivisionCeilings } from "./ai/divisionCeiling.js";
 import { reconcileScoutingObserved } from "./scouting/potentialFog.js";
 import { processLoanReturns, runAILoanMarket } from "./loans.js";
 import { computeStandings, computeTeamSeasonStats, type SeasonHistoryEntry, type StandingsRow, type TeamSeasonStats } from "./standings.js";
-import { computeSeasonAwards, type SeasonAwards } from "./awards.js";
+import { computeSeasonAwards, clubFinishScores, type SeasonAwards } from "./awards.js";
 import { computeWorldAwards } from "./worldAwards.js";
 import { resolveAwardFormula, type AwardFormula } from "./awardFormula.js";
 import { snapshotAwardWinners } from "./awardWinners.js";
@@ -98,11 +98,16 @@ function awardsByCompetition(
   competitions: Competition[],
   season: number,
   formula: AwardFormula,
+  tablesByCompId: ReadonlyMap<number, StandingsRow[]>,
+  titleWinners: ReadonlyMap<number, number>,
 ): Record<number, SeasonAwards> {
   const result: Record<number, SeasonAwards> = {};
   for (const comp of competitions) {
     const roster = new Set(teams.filter((t) => t.compId === comp.id).flatMap((t) => t.roster));
-    result[comp.id] = computeSeasonAwards(players.filter((p) => roster.has(p.pid)), season, formula);
+    // Champion as step 3.5 records it: the title playoff's winner, else the
+    // table's top club (which clubFinishScores already ranks first).
+    const finish = clubFinishScores(tablesByCompId.get(comp.id) ?? [], titleWinners.get(comp.id));
+    result[comp.id] = computeSeasonAwards(players.filter((p) => roster.has(p.pid)), season, formula, finish);
   }
   return result;
 }
@@ -352,6 +357,7 @@ export function simOffseasonReporting(
   const awardFormula = resolveAwardFormula(league.awardFormula);
   const awards = awardsByCompetition(
     league.players, league.teams, league.competitions, endingSeason, awardFormula,
+    tablesByCompId, titleChampions(titlePlayoffs),
   );
 
   // 0. Proactive AI contract renewals (cross-division: a club's own player,

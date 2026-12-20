@@ -8,7 +8,7 @@ import {
   WORLD_AWARD_INTL_GOAL_WEIGHT, WORLD_AWARD_INTL_ASSIST_WEIGHT, WORLD_AWARD_INTL_CAP_WEIGHT,
   WORLD_AWARD_INTL_TOURNAMENT_MULTIPLIER, WORLD_AWARD_WORLD_CUP_BONUS,
   WORLD_AWARD_INTL_CONFEDERATION_CUP_MULTIPLIER, WORLD_AWARD_CONFEDERATION_CUP_BONUS,
-  WORLD_TOTS_TROPHY_MULTIPLIER,
+  WORLD_TOTS_TROPHY_MULTIPLIER, LEAGUE_AWARD_CLUB_FINISH_WEIGHT,
 } from "./constants.js";
 
 /** The weight columns awards price end product in. Same groups as `positionGroup` in awards.ts. */
@@ -54,6 +54,8 @@ export interface AwardFormula {
   assistWeight: Record<AwardGroup, number>;
   /** Team of the Season, per listed position. `savePct` only ever bites for keepers. */
   positionWork: Record<Position, PositionWork>;
+  /** League awards: points for his club's league finish (x finish squared, 1 for the champion). */
+  clubFinishWeight: number;
   world: WorldAwardFormula;
 }
 
@@ -97,6 +99,7 @@ export const DEFAULT_AWARD_FORMULA: Readonly<AwardFormula> = deepFreeze({
   positionWork: Object.fromEntries(
     POSITION_KEYS.map((pos) => [pos, { ...TOTS_POSITION_WORK[pos] }]),
   ) as Record<Position, PositionWork>,
+  clubFinishWeight: LEAGUE_AWARD_CLUB_FINISH_WEIGHT,
   world: {
     ovrWeight: WORLD_AWARD_OVR_WEIGHT,
     leagueStrengthWeight: WORLD_AWARD_LEAGUE_STRENGTH_WEIGHT,
@@ -168,6 +171,7 @@ export function resolveAwardFormula(stored?: unknown): AwardFormula {
     positionWork: Object.fromEntries(
       POSITION_KEYS.map((pos) => [pos, mergeRecord(storedWork[pos], d.positionWork[pos])]),
     ) as Record<Position, PositionWork>,
+    clubFinishWeight: num(s.clubFinishWeight, d.clubFinishWeight),
     world: {
       ovrWeight: num(w.ovrWeight, d.world.ovrWeight),
       leagueStrengthWeight: num(w.leagueStrengthWeight, d.world.leagueStrengthWeight),

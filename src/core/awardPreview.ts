@@ -1,6 +1,6 @@
 import type { LeagueStore } from "./leagueState.js";
 import type { Player } from "./players/types.js";
-import { computeSeasonAwards, statsFor, type SeasonAwards } from "./awards.js";
+import { computeSeasonAwards, clubFinishScores, statsFor, type SeasonAwards } from "./awards.js";
 import { computeWorldAwards, type WorldAwards } from "./worldAwards.js";
 import { confederationCupChampions } from "./international/confederationCup.js";
 import type { AwardFormula } from "./awardFormula.js";
@@ -55,7 +55,11 @@ export function scoreSeasonAwards(
     else byComp.set(compId, [p]);
   }
   const awards: Record<number, SeasonAwards> = {};
-  for (const [compId, players] of byComp) awards[compId] = computeSeasonAwards(players, season, formula);
+  for (const [compId, players] of byComp) {
+    const table = entry.table.filter((r) => entry.compsByTid[r.tid] === compId);
+    const champion = entry.championTidByCompId[compId] ?? entry.lowerChampionTidByCompId?.[compId];
+    awards[compId] = computeSeasonAwards(players, season, formula, clubFinishScores(table, champion));
+  }
 
   const cups = [...league.cupHistory, ...(league.cup ? [league.cup] : [])];
   const world = computeWorldAwards(league.players, season, {

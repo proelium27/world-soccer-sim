@@ -2152,24 +2152,20 @@ export function Manual() {
             <strong>End-of-season awards.</strong> The moment you advance past a season, you land on
             the Season Preview page (a quick look at the league's top players, top teams, and
             biggest offseason transfers), with a link through to the Awards page for three honors
-            covering the season that just finished. <strong>Player of the Season</strong> starts
-            from a player's season-long average match rating, then adds a bonus for his goals and
-            assists, weighted heavier than the match rating alone already credits them, and heavier
-            still for a defender or keeper who chips in goals, so end product genuinely tips a close
-            race and not just consistency. Central and defensive midfielders sit between the two.
-            An attacking midfielder counts as an attacker for this, not a midfielder, because in
-            this game he scores and creates about as much as a winger does, so his goals are priced
-            the same as a winger's rather than at the scarcer midfield rate. The{" "}
-            <strong>Golden Boot</strong> is just the league's top
+            covering the season that just finished. The{" "}
+            <strong>Golden Boot</strong> is just the league&apos;s top
             goalscorer. <strong>Team of the Season</strong> fills an 11-man pitch, laid out as a
             4-3-3 (a keeper, a back four, a midfield three of a holding man, a central
             midfielder and an attacking midfielder, and a front three of two wingers and a striker),
             with whoever rates highest at each of those positions across the whole league.
-            Every position has its own formula, and they all start from the same place: the Player
-            of the Season score, so match rating, goals and assists, and overall quality.
-            Attackers (attacking midfielders, wingers and strikers) are judged on that alone, which
-            means a forward who wins Player of the Season is always the best at his position in
-            that league. Defenders and midfielders also get credit for their defending, counted as
+            Every position has its own formula, and they all start from the same place: his
+            season-long average match rating, a bonus for his goals and assists, and his overall
+            quality. The goal and assist bonus is weighted heavier than the match rating alone
+            already credits them, and heavier still the further back he plays, because a defender
+            or keeper gets so few. An attacking midfielder counts as an attacker for this, not a
+            midfielder, because in this game he scores and creates about as much as a winger does.
+            Attackers (attacking midfielders, wingers and strikers) are judged on that alone.
+            Defenders and midfielders also get credit for their defending, counted as
             tackles and interceptions <em>per game</em> rather than over the whole season, so a
             defence that spent all year under siege isn't rewarded just for being busy. It counts
             most for centre-backs, then full-backs and holding midfielders, and only a little for
@@ -2181,7 +2177,18 @@ export function Manual() {
             the shape has only one of (striker, say) can still miss out. Both Player of
             the Season and Team of the Season also factor in overall quality, not just the stat
             line, so a modest player who piled up a big statistical season (often just from facing
-            heavy pressure on a weaker side) won't out-rank a genuinely elite one. Only players who
+            heavy pressure on a weaker side) won't out-rank a genuinely elite one. Where his club
+            finished counts too. Playing for the champion is worth about as much as a dozen goals
+            by a forward, and the bonus drops off quickly down the table: the runner-up gets most of
+            it, a mid-table club about a quarter, and the bottom few next to nothing. A great season
+            at a struggling club can still get in, but it has to be a really great one.{" "}
+            <strong>Player of the Season</strong> then goes to whichever member of that team stood
+            furthest above the rest of the league at his own position. It isn&apos;t just the biggest
+            score, since goals make strikers&apos; scores swing far wider than anyone else&apos;s,
+            and the biggest score would go to a striker nearly every year. A centre-back who was
+            miles better than every other centre-back can beat a striker who was only a little
+            ahead of a crowded field. The winner always comes out of the Team of the Season, so
+            he&apos;s always in it. Only players who
             appeared in a decent share of the season's matchdays are eligible for any of the three.
           </p>
           <p>
@@ -2190,7 +2197,8 @@ export function Manual() {
             league in the world as a single field: the <strong>Ballon d'Or</strong> for the best
             player alive that season (with the nine behind him listed as a shortlist), and a{" "}
             <strong>World Team of the Year</strong> best XI drawn from anywhere. A few things go into
-            it. First, the domestic season, scored the same way Player of the Season is, and it's
+            it. First, the domestic season (match rating, goals and assists, overall quality, the
+            same starting point as the league awards, minus the club-finish bonus), and it's
             still the biggest single part. Second, the Continental Cup: cup goals and assists count
             the same as league ones, your rating in it counts, and there's a bonus for how far your
             club went, biggest by far for winning the thing (all of it scaled down if you only
@@ -3342,8 +3350,8 @@ export function Manual() {
             different years. Selecting a row expands it into the full calculation: every award,
             trophy and stat that contributed, how many of each, and what one is worth. Retired
             players are ranked alongside active ones. Known limitation: the player ranking still
-            favours attackers, because it builds on the Ballon d'Or and Player of the Season scores,
-            which are based on scoring and contain no defensive stats. Three things offset it:
+            favours attackers, because it builds on the Ballon d'Or score, which is based on
+            scoring and contains no defensive stats. Three things offset it:
             the Team of the Season and World Team of the Year terms, which fill specific positions,
             and the Goalkeeper and Defender of the Year awards, which are the first honours on this
             board a keeper or a centre-back can win outright rather than take a slot in. It's not a

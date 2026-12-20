@@ -400,6 +400,14 @@ export function AwardFormulas() {
           fallback={d.ovrWeight}
           onChange={(v) => edit((f) => { f.ovrWeight = v; })}
         />
+        <FieldRow
+          id="award-clubFinishWeight"
+          label="Where his club finished (league awards)"
+          explain={`Playing for the champion is worth ${inForwardGoals(draft.clubFinishWeight, draft)}. It shrinks fast down the table: a mid-table club gets about a quarter of that.`}
+          value={draft.clubFinishWeight}
+          fallback={d.clubFinishWeight}
+          onChange={(v) => edit((f) => { f.clubFinishWeight = v; })}
+        />
         <div className="text-muted small mb-1">
           What a goal and an assist add. A goal is worth more the further back a player plays,
           because he gets so few.
