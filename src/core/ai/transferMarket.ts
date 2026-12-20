@@ -64,8 +64,8 @@ export interface ClauseContext {
  * market, tests and probes).
  */
 export interface MarketRound {
-  /** Whether this club sells in this round. Every AI club sells in exactly one round per window. */
-  sellsThisRound: (tid: number) => boolean;
+  /** The round day this club sells on. Every AI club sells on exactly one day per window. */
+  sellerDay: (tid: number) => number;
   /** The matchday this round runs before; stamped on its deals. */
   matchday: number;
   /**
@@ -213,12 +213,13 @@ export function runAITransferMarket(
   // Assemble every deal that looks worthwhile at window open. Valuations are
   // read from this snapshot; live roster/budget state is applied later.
   const candidates: Candidate[] = [];
-  for (const seller of teams) {
+  // A round plans the WHOLE window, every seller included, from the rosters as
+  // they stood at window open and with the window's one seed
+  // (marketRounds.windowMarketSeed), so every round makes the same draws in the
+  // same order and agrees on the plan. It then carries out only today's
+  // sellers' deals (see the execution loop).
+  for (const seller of contextTeams) {
     if (seller.tid === userTid) continue;
-    // A round only builds deals from its own slice of sellers. Each round has
-    // its own jitter stream (marketRounds.roundSeed), so skipping a seller here
-    // shifts nothing that another round reads.
-    if (round && !round.sellsThisRound(seller.tid)) continue;
     const sellerCtx = contexts.get(seller.tid);
     if (!sellerCtx) continue;
 
@@ -378,12 +379,33 @@ export function runAITransferMarket(
   const moved = movedThisWindow(transfers, season, window);
   const executed: CompletedTransfer[] = [];
 
+  // A round walks the whole window's deals in one pick order, the way the
+  // single winter market did. A deal whose seller sells today goes through.
+  // One whose seller sells on a later day is pencilled in: it takes the
+  // buyer's money, its slot and the player on a scratch copy of the rosters
+  // and budgets (planRoster/planBudget), so the window's big deadline-day
+  // deals still crowd out the small early ones. A deal from a day already
+  // played is skipped (it happened then, or it didn't). Planning each day on
+  // its own slice of sellers instead let clubs spend their whole budget on
+  // cheaper early targets and still buy the big one later: on seed 1 that
+  // doubled AI winter deals (437 to 935 a season). The offseason market has no
+  // round, and there the plan maps ARE the live maps.
+  const planRoster = round ? new Map([...roster].map(([tid, r]) => [tid, [...r]])) : roster;
+  const planBudget = round ? new Map(budget) : budget;
+  /** Mirror a live budget change onto the plan (no-op when they're one map). */
+  const shiftPlan = (tid: number, delta: number) => {
+    if (planBudget !== budget) planBudget.set(tid, (planBudget.get(tid) ?? 0) + delta);
+  };
+
   for (const c of candidates) {
+    const sellerDay = round?.sellerDay(c.sellerTid);
+    if (round && sellerDay! < round.matchday) continue;
+    const pencilled = round !== undefined && sellerDay! > round.matchday;
     if (moved.has(c.pid)) continue;
     if ((buys.get(c.buyerTid) ?? 0) >= AI_MARKET_MAX_BUYS) continue;
     if ((sells.get(c.sellerTid) ?? 0) >= AI_MARKET_MAX_SELLS) continue;
 
-    const buyerRoster = roster.get(c.buyerTid)!;
+    const buyerRoster = planRoster.get(c.buyerTid)!;
     if (buyerRoster.length >= ROSTER_CAP) continue;
     // The buyer's league registration rules (foreignRules.ts), against its live
     // roster, so a sale earlier this window frees a slot and two buys that each
@@ -393,7 +415,7 @@ export function runAITransferMarket(
 
     // Re-check the seller's depth floor against the live roster (an earlier
     // sale this window may have already thinned this position).
-    const sellerRoster = roster.get(c.sellerTid)!;
+    const sellerRoster = planRoster.get(c.sellerTid)!;
     if (!sellerRoster.includes(c.pid)) continue;
     if (!keepsDepthFloor({ ...teams.find((t) => t.tid === c.sellerTid)!, roster: sellerRoster }, playerMap, c.pid)) {
       continue;
@@ -436,7 +458,7 @@ export function runAITransferMarket(
     const reserveFraction =
       AI_MARKET_RESERVE_FRACTION_MIN +
       frugalityPremium * (c.needBuy ? 1 - AI_NEED_BUY_RESERVE_RELIEF : 1);
-    const spendable = (budget.get(c.buyerTid) ?? 0) * (1 - reserveFraction);
+    const spendable = (planBudget.get(c.buyerTid) ?? 0) * (1 - reserveFraction);
 
     // A fee squeezed down to the seller's reservation is still an acceptable
     // deal, but below it isn't (and neither is one the reserve won't cover).
@@ -448,9 +470,24 @@ export function runAITransferMarket(
     // mid-season wage charge and the seller (which paid his whole season up
     // front) gets that back. Money is conserved between the two clubs except
     // where the seller's budget ceiling clips its credit, as it always has.
-    roster.set(c.sellerTid, sellerRoster.filter((p) => p !== c.pid));
-    buyerRoster.push(c.pid);
     const sellerCompId = teams.find((t) => t.tid === c.sellerTid)!.compId;
+    planRoster.set(c.sellerTid, sellerRoster.filter((p) => p !== c.pid));
+    buyerRoster.push(c.pid);
+    if (pencilled) {
+      // A later day's deal: hold the money, the slots and the player on the
+      // plan only. Clauses settle when it actually goes through.
+      const sellerPlan = planBudget.get(c.sellerTid) ?? 0;
+      planBudget.set(c.sellerTid, clampBudget(sellerPlan + fee + wageCharge, financeScale(competitions, sellerCompId), hypeByTid.get(c.sellerTid) ?? 0));
+      planBudget.set(c.buyerTid, (planBudget.get(c.buyerTid) ?? 0) - fee - wageCharge);
+      moved.add(c.pid);
+      buys.set(c.buyerTid, (buys.get(c.buyerTid) ?? 0) + 1);
+      sells.set(c.sellerTid, (sells.get(c.sellerTid) ?? 0) + 1);
+      continue;
+    }
+    if (planRoster !== roster) {
+      roster.set(c.sellerTid, roster.get(c.sellerTid)!.filter((p) => p !== c.pid));
+      roster.get(c.buyerTid)!.push(c.pid);
+    }
     // Any sell-on the seller still owes on this player fires here, exactly as
     // it does on a deal the user negotiates — that is the entire point of the
     // clause, since the club that bought him will usually be an AI one and its
@@ -459,8 +496,11 @@ export function runAITransferMarket(
     const settled = settleClausesOnSale(clauses, c.pid, c.sellerTid, fee, season);
     clauses = settled.remaining;
     const owed = settled.payouts.reduce((sum, p) => sum + p.amount, 0);
-    budget.set(c.sellerTid, clampBudget((budget.get(c.sellerTid) ?? 0) + fee - owed + wageCharge, financeScale(competitions, sellerCompId), hypeByTid.get(c.sellerTid) ?? 0));
+    const sellerBefore = budget.get(c.sellerTid) ?? 0;
+    budget.set(c.sellerTid, clampBudget(sellerBefore + fee - owed + wageCharge, financeScale(competitions, sellerCompId), hypeByTid.get(c.sellerTid) ?? 0));
+    shiftPlan(c.sellerTid, budget.get(c.sellerTid)! - sellerBefore);
     budget.set(c.buyerTid, (budget.get(c.buyerTid) ?? 0) - fee - wageCharge);
+    shiftPlan(c.buyerTid, -fee - wageCharge);
     for (const p of settled.payouts) {
       const beneficiary = teams.find((t) => t.tid === p.toTid);
       if (!beneficiary) continue;
@@ -480,6 +520,7 @@ export function runAITransferMarket(
         "sale",
       );
       budget.set(p.toTid, credited.budget);
+      shiftPlan(p.toTid, credited.budget - prev);
       if (isUser) userSurplus = credited.saleSurplus;
     }
     moved.add(c.pid);

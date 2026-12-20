@@ -254,7 +254,8 @@ describe("runAITransferMarket: one in-season round", () => {
         league.teams, league.players, league.activeLoans, [...league.transfers, ...seedLog],
         league.season, league.played, "winter", "regular", USER_TID, 4242,
         league.competitions, new Set(), undefined,
-        { sellsThisRound: (tid) => tid % 3 === 0, matchday: ROUND_MD, wageShare: WAGE_SHARE },
+        // A third of the sellers sell today; the rest sold on MD18, already played.
+        { sellerDay: (tid) => (tid % 3 === 0 ? ROUND_MD : 18), matchday: ROUND_MD, wageShare: WAGE_SHARE },
       );
       run = { league, result };
       roundRuns.set(key, run);
@@ -272,6 +273,30 @@ describe("runAITransferMarket: one in-season round", () => {
       expect(t.fromTid % 3).toBe(0);
       expect(t.matchday).toBe(ROUND_MD);
       expect(t.window).toBe("winter");
+    }
+  });
+
+  it("only pencils in a later day's deals: none of them happen today", () => {
+    const league = makeLeague(USER_TID, 7);
+    const today = runAITransferMarket(
+      league.teams, league.players, league.activeLoans, league.transfers,
+      league.season, league.played, "winter", "regular", USER_TID, 4242,
+      league.competitions, new Set(), undefined,
+      { sellerDay: (tid) => (tid % 3 === 0 ? 18 : 22), matchday: 18, wageShare: 21 / 38 },
+    );
+    const deals = today.transfers.slice(league.transfers.length);
+    for (const t of deals) {
+      expect(t.fromTid % 3).toBe(0);
+      expect(t.matchday).toBe(18);
+    }
+    // Pencilled deals leave no trace on the live state: every roster change
+    // is one of today's deals.
+    const changed = new Set(deals.flatMap((t) => [t.fromTid, t.toTid]));
+    for (const t of today.teams) {
+      if (changed.has(t.tid)) continue;
+      const before = league.teams.find((x) => x.tid === t.tid)!;
+      expect(t.roster).toEqual(before.roster);
+      expect(t.budget).toBe(before.budget);
     }
   });
 

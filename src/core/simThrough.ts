@@ -19,7 +19,7 @@ import { applyInjuries } from "./injuries.js";
 import { superCupsPending, playSuperCups } from "./superCup/superCup.js";
 import { applySuspensions, isSuspended } from "./suspensions.js";
 import { runAITransferMarket } from "./ai/transferMarket.js";
-import { dueRoundDays, roundSeed, roundWindowOn, sellerRoundDay } from "./ai/marketRounds.js";
+import { dueRoundDays, roundWindowOn, sellerRoundDay, windowMarketSeed } from "./ai/marketRounds.js";
 import { seasonShareFrom } from "./finance/midSeasonWages.js";
 import { protectedStarPids, lastCompletedSeason } from "./transfers/protectedStars.js";
 import { runAILoanMarket } from "./loans.js";
@@ -333,14 +333,14 @@ export function simThrough(
       const market = runAITransferMarket(
         currentTeams, currentPlayers, activeLoans, transfers, league.season,
         [...league.played, ...newResults], window, "regular",
-        league.meta.userTid, roundSeed(league.lid, league.season, roundDay), league.competitions,
+        league.meta.userTid, windowMarketSeed(league.lid, league.season), league.competitions,
         protectedStarPids(
           lastCompletedSeason(league), currentTeams, currentPlayers,
           league.competitions, league.meta.userTid,
         ),
         { clauses, difficulty: league.difficulty },
         {
-          sellsThisRound: (tid) => sellerRoundDay(league.lid, league.season, window, tid) === roundDay,
+          sellerDay: (tid) => sellerRoundDay(league.lid, league.season, window, tid),
           matchday: roundDay,
           wageShare: seasonShareFrom(roundDay),
         },

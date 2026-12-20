@@ -81,9 +81,14 @@ export function sellerRoundDay(
   return days[days.length - 1];
 }
 
-/** The jitter seed for one round's market run. */
-export function roundSeed(lid: number, season: number, matchday: number): number {
-  return hashInts(lid, season, MARKET_SEED_TAG, matchday);
+/**
+ * The jitter seed for a window's in-season market, the same for every round of
+ * it (the single winter market's seed). Every round re-plans the whole window
+ * from the window-open rosters (transferMarket.ts), so every round has to see
+ * the same draws or the rounds would disagree about the plan.
+ */
+export function windowMarketSeed(lid: number, season: number): number {
+  return hashInts(lid, season, MARKET_SEED_TAG);
 }
 
 /**
