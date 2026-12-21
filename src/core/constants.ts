@@ -6235,3 +6235,23 @@ export const CLUB_SIZE_DRIFT_SEASONS = 5;
  */
 export const CLUB_SIZE_GENERATION_LIFT: readonly number[] = [5, 5, 2, 2, 2];
 
+/**
+ * Development edge by club size: each rating's gain in a season is multiplied
+ * by `growth`, each loss by `decline`, for a player who spent the season at a
+ * club of that size (players/progression.ts `withEdge`). Better coaching and
+ * facilities. It is the one lever that held the giants up past ~10 seasons:
+ * four rounds of market levers (money, a defended target, a star premium, the
+ * player choosing the biggest club) all faded, because growthDamping makes
+ * every squad converge on the same level (docs/club-size-tuning.md).
+ *
+ * TOUCHES THE ANTI-INFLATION EQUILIBRIUM (CLAUDE.md core invariants): it adds
+ * growth at ~5 clubs per country. Gate any change with weakLeaguesAudit (the
+ * equilibrium column) on both sides.
+ */
+export const CLUB_SIZE_DEVELOPMENT: Record<"giant" | "big" | "mid" | "small", { growth: number; decline: number }> = {
+  giant: { growth: 1.3, decline: 0.7 },
+  big: { growth: 1.15, decline: 0.85 },
+  mid: { growth: 1, decline: 1 },
+  small: { growth: 1, decline: 1 },
+};
+

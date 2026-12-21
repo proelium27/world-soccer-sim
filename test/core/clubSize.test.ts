@@ -98,3 +98,23 @@ describe("club size", () => {
     expect(league.teams.filter((t) => t.size === "giant").every((t) => tierOf.get(t.compId) === 1)).toBe(true);
   });
 });
+
+describe("club size development edge", () => {
+  it("scales gains up and losses down, deterministically, and keeps the mean", async () => {
+    const { withEdge } = await import("../../src/core/players/progression.js");
+    const before = { speed: 60, strength: 60, stamina: 60, jumping: 60, shortPass: 60, longPass: 60, crosses: 60,
+      dribbling: 60, longShot: 60, finishing: 60, tackling: 60, interceptions: 60, positioning: 60, goalkeeping: 60 };
+    const up = Object.fromEntries(Object.keys(before).map((k) => [k, 61])) as typeof before;
+    const down = Object.fromEntries(Object.keys(before).map((k) => [k, 58])) as typeof before;
+    const edge = { growth: 1.3, decline: 0.7 };
+    let gain = 0, loss = 0, n = 0;
+    for (let pid = 0; pid < 400; pid++) {
+      const g = withEdge(before, up, edge, pid, 3);
+      const l = withEdge(before, down, edge, pid, 3);
+      for (const k of Object.keys(before) as (keyof typeof before)[]) { gain += g[k] - 60; loss += l[k] - 60; n++; }
+      expect(withEdge(before, up, edge, pid, 3)).toEqual(g);
+    }
+    expect(gain / n).toBeCloseTo(1.3, 1);
+    expect(loss / n).toBeCloseTo(-1.4, 1);
+  });
+});

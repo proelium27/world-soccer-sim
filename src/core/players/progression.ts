@@ -346,12 +346,53 @@ export function youthRatingsAt(
  * awards, so skipping it would leave a hole in his career rather than a flat
  * line through it.
  */
+/**
+ * A season's rating movement at a big club (club size, core/teams/clubSize.ts):
+ * every gain scaled by `growth`, every loss by `decline`, clamped the way
+ * stepRatings is. Ratings are whole numbers and most seasonal moves are 1-2
+ * points, so plain rounding would erase the edge; the fractional part is
+ * rounded up or down on a hash of (pid, season, skill), which keeps the mean
+ * exact and spends no shared rng. Pure.
+ *
+ * Why it exists: measured on main, a league's top third lost ~0.9 OVR a season
+ * to development against ~0.1 for its bottom third, because growthDamping
+ * throttles growth above GROWTH_DAMPING_START, so every squad converged on the
+ * same level and no market lever could keep the big clubs ahead past about ten
+ * seasons (docs/club-size-tuning.md). Better coaching and facilities at the
+ * biggest clubs is the real-world counterweight.
+ */
+const EDGE_SALT = 0x45444745; // "EDGE"
+
+export function withEdge(
+  before: PlayerRatings, after: PlayerRatings, edge: { growth: number; decline: number },
+  pid: number, season: number,
+): PlayerRatings {
+  const out = { ...after };
+  (Object.keys(after) as SkillKey[]).forEach((k, i) => {
+    const d = after[k] - before[k];
+    if (d === 0) return;
+    const scaled = d * (d > 0 ? edge.growth : edge.decline);
+    const floor = Math.floor(scaled);
+    const u = mulberry32(hashInts(EDGE_SALT, pid, season, i))();
+    const step = floor + (u < scaled - floor ? 1 : 0);
+    out[k] = Math.max(RATING_MIN, Math.min(RATING_MAX, before[k] + step));
+  });
+  return out;
+}
+
 export function progressPlayer(
   rng: () => number,
   player: Player,
   season: number,
   inAcademy = false,
   model: ProgressionModel = "random",
+  /**
+   * The development edge of the club he spent the season at (club size:
+   * CLUB_SIZE_DEVELOPMENT). Each rating's gain is multiplied by `growth` and
+   * each loss by `decline`, after every draw is spent, so it moves no rng.
+   * Absent means no edge, which is bit-identical to before it existed.
+   */
+  edge?: { growth: number; decline: number },
 ): Player {
   const profile = PROGRESSION_PROFILES[model];
   const age = ageOf(player, season);
@@ -374,9 +415,10 @@ export function progressPlayer(
   // He trains as what he currently is, so the rating step reads his old
   // position; only once the season's development has landed do we ask whether
   // it has made him something else.
-  const stepped = stepRatings(
+  const rawStep = stepRatings(
     rng, profile, player.ratings, age, player.pos, minutesFactor, player.pid, player.heightCm,
   );
+  const stepped = edge ? withEdge(player.ratings, rawStep, edge, player.pid, season) : rawStep;
   const steppedPos = changedPosition(player, stepped) ?? player.pos;
   const steppedOvr = computeOvr(steppedPos, stepped, player.heightCm);
   const steppedPotential = estimatePotential(

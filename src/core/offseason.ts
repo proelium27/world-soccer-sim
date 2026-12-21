@@ -63,7 +63,7 @@ import { assignConferences } from "./conferences.js";
 import { applyPendingCompetitions } from "./worldEdit.js";
 import { isStructuralChange, isValidRestructure, restructureWorld } from "./worldRestructure.js";
 import { seedReputations } from "./teams/reputationSeed.js";
-import { seedClubSizes, driftClubSizes, sizeOf } from "./teams/clubSize.js";
+import { seedClubSizes, driftClubSizes, sizeOf, developmentEdge } from "./teams/clubSize.js";
 import { updateHype } from "./finance/hype.js";
 import {
   settleSeasonEnd, chargeSeasonStart, wageBill, financeScaleFor, creditTeam, saleSurplusAfter,
@@ -447,6 +447,7 @@ export function simOffseasonReporting(
   //    his attributes; detecting it here is just a before/after comparison, and
   //    it is where the club he was at is still known.
   const academyPids = new Set(teams.flatMap((t) => t.academyRoster));
+  const sizeByTid = new Map(teams.map((t) => [t.tid, t.size]));
   const positionChangeEvents: NewsEvent[] = [];
   let players: Player[] = renewals.players.map((p) => {
     // Fold the season that just finished into his career summary, before
@@ -462,10 +463,13 @@ export function simOffseasonReporting(
     const ovrFor = ovrLookup(p.hist, p.peakOvr ?? p.ovr);
     const base = p.career ?? summaryOf(p.stats.filter((s) => s.season !== endingSeason), ovrFor);
     p = { ...p, career: finished ? withSeason(base, finished, ovrFor(endingSeason)) : base };
-    const progressed = progressPlayer(
-      rng, p, endingSeason, academyPids.has(p.pid), league.progressionModel,
-    );
     const tid = tidLastSeason.get(p.pid);
+    // Club size's development edge for the club he spent the season at
+    // (CLUB_SIZE_DEVELOPMENT); none for free agents, mid and small clubs.
+    const edge = tid === undefined ? undefined : developmentEdge(sizeByTid.get(tid));
+    const progressed = progressPlayer(
+      rng, p, endingSeason, academyPids.has(p.pid), league.progressionModel, edge,
+    );
     // Only rostered players, and away from the user's own club only the ones
     // good enough to be news. Every conversion in the world would bury the feed
     // the same way AI free-agent churn would — the user's squad is always worth

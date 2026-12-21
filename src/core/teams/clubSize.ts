@@ -24,6 +24,7 @@
  *    competition's mean squad strength (ai/clubContext.ts, `sizeGap`), which
  *    makes a club below it value upgrades more (ai/evaluate.ts).
  *  - how hard its players are to prise away (CLUB_SIZE_KEEP_PREMIUM).
+ *  - how well its players develop (CLUB_SIZE_DEVELOPMENT, players/progression.ts).
  * The user's club has a size like any other and takes its income; the AI-only
  * parts never act for the user (the AI market skips the user's club).
  *
@@ -33,7 +34,7 @@ import type { Competition } from "../competitions.js";
 import type { StoredTeam } from "./clubs.js";
 import { teamReputation } from "./reputation.js";
 import {
-  CLUB_SIZE_COUNTS, CLUB_SIZE_DRIFT_SEASONS, CLUB_SIZE_INCOME, CLUB_SIZE_KEEP_PREMIUM, CLUB_SIZE_TARGET_OFFSET,
+  CLUB_SIZE_COUNTS, CLUB_SIZE_DEVELOPMENT, CLUB_SIZE_DRIFT_SEASONS, CLUB_SIZE_INCOME, CLUB_SIZE_KEEP_PREMIUM, CLUB_SIZE_TARGET_OFFSET,
 } from "../constants.js";
 
 export const CLUB_SIZES = ["small", "mid", "big", "giant"] as const;
@@ -54,6 +55,17 @@ export function sizeTargetOffset(size: ClubSize): number {
 
 export function sizeKeepPremium(size: ClubSize): number {
   return CLUB_SIZE_KEEP_PREMIUM[size];
+}
+
+/**
+ * The development edge a club of this size gives its players for a season
+ * (CLUB_SIZE_DEVELOPMENT), or undefined for none. A club without a size gets
+ * none, which keeps any caller that never seeded sizes bit-identical.
+ */
+export function developmentEdge(size: ClubSize | undefined): { growth: number; decline: number } | undefined {
+  if (size === undefined) return undefined;
+  const e = CLUB_SIZE_DEVELOPMENT[size];
+  return e.growth === 1 && e.decline === 1 ? undefined : e;
 }
 
 /**
