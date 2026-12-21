@@ -6179,7 +6179,7 @@ export const CLUB_SIZE_COUNTS = { giant: 2, big: 3, mid: 7 } as const;
 
 /** Extra income a season by size, before the league's finance scale. */
 export const CLUB_SIZE_INCOME: Record<"giant" | "big" | "mid" | "small", number> = {
-  giant: 70_000_000, big: 30_000_000, mid: 0, small: 0,
+  giant: 160_000_000, big: 60_000_000, mid: 0, small: 0,
 };
 
 /**
