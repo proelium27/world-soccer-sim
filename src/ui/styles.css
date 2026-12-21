@@ -4365,6 +4365,17 @@ body.nav-drawer-open {
   position: sticky;
   left: 0.4rem;
 }
+/* The same numbers for your club alone, in the personal-terms panel on
+   Transfers: label / value pairs in two columns, so they fit a phone width
+   where the profile's wide row would not. */
+.your-club-appeal {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  column-gap: 1rem;
+}
+.your-club-appeal > .d-contents {
+  display: contents;
+}
 
 /* Club World Cup tables: fixed layout so a long club name truncates rather than
    pushing the number columns off a phone screen, and every group table comes

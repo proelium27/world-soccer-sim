@@ -125,3 +125,39 @@ export function HowHeSeesClubs({ league, player }: { league: LeagueStore; player
     </div>
   );
 }
+
+/**
+ * His row for your club from the table above, stacked as label / value pairs
+ * so it fits a phone-width panel (the personal-terms panel on Transfers). The
+ * same view and the same numbers as the profile, never a second calculation:
+ * his Feeling, each reason he weighs, and the Total.
+ */
+export function YourClubAppeal({ league, player }: { league: LeagueStore; player: Player }) {
+  const view = useMemo(() => playerClubView(league, player), [league, player]);
+  const you = view.yourClub;
+  if (!you) return null;
+  const factors = shownFactors([you.appeal]);
+  return (
+    <dl className="small mb-0 your-club-appeal">
+      <dt className="fw-normal text-muted">How he sees your club</dt>
+      <dd className={`mb-0 fw-semibold ${interestTone(you)}`}>{you.interest}</dd>
+      {factors.map((f) => {
+        const line = you.appeal.lines.find((l) => l.id === f.id);
+        if (!line) return null;
+        const refusal = you.appeal.refused && f.id === "level";
+        return (
+          <div key={f.id} className="d-contents">
+            <dt className="fw-normal text-muted" title={f.name}>{f.head}</dt>
+            <dd className={`mb-0 text-end ${refusal ? "text-warning" : valueTone(line.value)}`}>
+              {refusal ? "Too small" : signed(line.value)}
+            </dd>
+          </div>
+        );
+      })}
+      <dt className="fw-normal text-muted" title="All his reasons added up">Total</dt>
+      <dd className={`mb-0 text-end fw-semibold ${you.appeal.refused ? "text-warning" : valueTone(you.appeal.score)}`}>
+        {you.appeal.refused ? "Refuses" : signed(you.appeal.score)}
+      </dd>
+    </dl>
+  );
+}

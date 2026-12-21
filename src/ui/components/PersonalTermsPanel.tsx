@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useLeague } from "../context/LeagueContext.js";
+import { YourClubAppeal } from "./HowHeSeesClubs.js";
 import type { TransferNegotiation } from "../../core/transfers/negotiation.js";
 import {
   termsWageCharge, termsBlockReason, userSpendPolicy,
@@ -20,26 +21,15 @@ const LENGTH_OPTIONS = Array.from(
 );
 
 /**
- * How he haggles over money, so you can read him (personalTerms.ts). Worded
- * apart from the Interest tag beside it (Keen / Open / Reluctant), which is how
- * he feels about the club, not about the wage. Every mood says where he walks.
+ * How he haggles over money (personalTerms.ts), one short label. His numbers
+ * for your club sit right above it (YourClubAppeal), so this doesn't repeat
+ * them: it only adds the one thing they don't show, his temperament at the
+ * table. Worded apart from the Interest tag's Keen / Open / Reluctant.
  */
-const MOOD_COPY: Record<TermsMood, { label: string; detail: string; tone: string }> = {
-  keen: {
-    label: "Flexible on wages",
-    detail: "he'll come a long way down and only walks if you're well short.",
-    tone: "text-success",
-  },
-  open: {
-    label: "Will meet you partway",
-    detail: "come in clearly short and he walks, and each offer he turns down nudges his price up.",
-    tone: "text-body",
-  },
-  hard: {
-    label: "Holding out for his number",
-    detail: "he'll barely move, walks if you're even a little short, and every offer he turns down costs you.",
-    tone: "text-warning",
-  },
+const MOOD_COPY: Record<TermsMood, { label: string; tone: string }> = {
+  keen: { label: "Flexible on wages", tone: "text-success" },
+  open: { label: "Will meet you partway", tone: "text-body" },
+  hard: { label: "Holding out for his number", tone: "text-warning" },
 };
 
 /** How he weighs contract length, in his own terms (personalTerms.ts lengthFactor). */
@@ -122,8 +112,9 @@ export function PersonalTermsPanel({
       <small>
         Fee agreed: <strong>{currency.format(terms.agreedFee)}</strong>. Now agree his personal terms.
       </small>
+      <YourClubAppeal league={league} player={player} />
       <small className={MOOD_COPY[terms.mood].tone}>
-        <strong>{MOOD_COPY[terms.mood].label}</strong>: {MOOD_COPY[terms.mood].detail}
+        At the table: <strong>{MOOD_COPY[terms.mood].label}</strong>
       </small>
       <small className="text-muted">
         {terms.counter

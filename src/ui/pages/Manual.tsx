@@ -2630,38 +2630,43 @@ export function Manual() {
             nothing has been paid yet.
           </p>
           <p>
-            <strong>Personal terms.</strong> Once the club says yes, the player names his wage and
-            how long he wants to sign for, and you have to agree a contract with him before the
-            deal happens. He won't move for nothing, so he asks for a raise on what he earns now
-            (or on the going rate for his level, if that's higher), and he'll never sign for his old
-            wage: the least he'll ever take is 3% over what he's on. How big a raise, and how much of
-            it he'll give up, depends on who he is. The best
-            players ask the most and leave the least room to haggle. A player who's keen to join
-            gives more ground than one who's only lukewarm about your club, and older players and
-            anyone whose contract is running out are easier to deal with. But temperament counts
-            most of all: some players are easy-going and some are hard-nosed, so two similar
-            players can haggle quite differently. The panel tells you how he's dealing: flexible on wages, will meet you
-            partway, or holding out for his number. Read it, because it's worth real money. Offer
-            him a weekly wage and a contract of 1 to 4 seasons. He signs if it's enough. If it
-            isn't, he counters, coming down further the closer your offer was, but his counter
-            always keeps something back, so naming the right number yourself is cheaper than
-            taking his. Each offer he turns down nudges his price up a little, more so with a
-            player holding out, and he walks if you come in too far short: well short for a
-            flexible player, only a little short for one holding out. He hears three offers at
-            most, an offer that doesn't improve on your last ends things, and if your last
-            chance isn't enough he walks. Length matters to him, and how
-            depends on his age: a young player backs himself, so tying him down for longer than he
-            wants costs extra; a veteran of 30 or more wants security and will take a little less
-            for a longer deal, though never less than 3% more than he earns now; everyone else wants a bit more for
-            any length other than his own. Like the club's price, his real
-            bottom line is fixed for the whole window, so there's no rerolling it. When he signs,
-            the fee leaves your budget, his new contract starts, and he joins your squad. In-season
-            you also pay his wages for this season up front, at his new wage. If he walks, or you do,
-            the whole deal is off for the rest of the window and no money changes hands. Same if
-            the window shuts before you agree: the Dashboard warns you while a deal is waiting on
-            terms, and if it lapses anyway the News Feed says so. If he joins someone else in the
-            meantime, the deal is simply off. Free agents and contract extensions don't work this
-            way: they still sign at the standard terms with one click.
+            <strong>Personal terms.</strong> When the club says yes, you've only agreed the fee.
+            Nothing is paid yet: the player still has to agree a contract with you. He names a
+            weekly wage and a length, and you offer him a wage and anything from 1 to 4 seasons. He
+            won't move for nothing. He asks for a raise on his current pay (or on the going rate for
+            his level, if that's higher), and the least he'll ever take is 3% more than he earns now.
+          </p>
+          <p>
+            How hard he is to deal with depends on him. The panel shows how he sees your club, the
+            same numbers as the "How he sees clubs" table on his profile: his feeling, each reason
+            he weighs (the level of the club, playing time, home and so on) and the total. The
+            higher that total, the more of his raise he'll give up. Under the numbers, one line
+            sums up his temperament at the table: flexible on wages, will meet you partway, or
+            holding out for his number. The best players ask the most and leave the least room.
+            Older players and anyone whose contract is nearly up are easier. Two players who look
+            alike on paper can still haggle very differently.
+          </p>
+          <p>
+            If your offer is enough, he signs. If not, he counters, and he comes down further the
+            closer you were. His counter always holds something back, though, so naming the right
+            number yourself is cheaper than taking his. Each offer he turns down nudges his price
+            up a little, more with a player holding out. Come in too far short and he walks: a
+            flexible player only walks if you're well short, one holding out walks if you're even a
+            little short. He'll hear three offers at most, and an offer that doesn't beat your last
+            one ends it. Length matters too. A young player backs himself, so tying him down for
+            longer than he wants costs extra. A veteran of 30 or more wants security and takes a
+            little less for a longer deal, but still never less than 3% over what he's on now.
+            Everyone else wants a bit more for any length but his own. His real bottom line is set
+            for the whole window, so you can't reroll it.
+          </p>
+          <p>
+            When he signs, the fee leaves your budget, his new contract starts and he joins your
+            squad. In-season you also pay this season's wages up front, at his new wage. If he
+            walks, or you do, the deal is off for the rest of the window and no money changes
+            hands. The same happens if the window shuts first. The Dashboard warns you while a deal
+            is waiting on terms, and if it lapses anyway the News Feed tells you. If he joins
+            someone else in the meantime, the deal is simply off. Free agents and contract
+            extensions don't work like this: they still sign at the standard terms with one click.
           </p>
           <p>
             <strong>Search all players.</strong> Under the recommended list is a search panel that

@@ -6,8 +6,8 @@ const entry: ChangelogEntry = {
   items: [
     "When a club accepts your bid, the deal no longer goes through on the spot. The fee is agreed, and then you have to agree a contract with the player himself.",
     "He names a weekly wage and a contract length. Offer him a wage and 1 to 4 seasons, and he signs, counters, or walks away. He hears three offers at most.",
-    "Every player haggles differently. He won't move for nothing, and the best players ask the most and give the least. A player who's lukewarm about your club barely budges, while a keen one gives up most of his raise. Veterans and anyone near the end of his contract are easier to deal with.",
-    "The panel tells you how he's dealing: flexible on wages, will meet you partway, or holding out for his number. That tells you how far short you can come before he walks.",
+    "Every player haggles differently. The best players ask the most and leave the least room, and veterans and anyone near the end of his contract are easier to deal with.",
+    "The panel shows how he sees your club, the same numbers as the \"How he sees clubs\" table on his profile: his feeling, each reason and the total. The higher the total, the more of his raise he'll give up. One line underneath sums up his temperament at the table.",
     "His counters always keep something back, and each offer he turns down nudges his price up, so naming the right number yourself beats creeping up.",
     "When he walks, the row says why: too low, no better than your last offer, or out of offers.",
     "Length matters to him. A young player wants more to be tied down long, and a veteran will take a little less for the security of a longer deal.",
