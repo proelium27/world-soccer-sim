@@ -6233,7 +6233,7 @@ export const CLUB_SIZE_DRIFT_SEASONS = 5;
  * The academy share is what makes it last: a giant's youth intake is anchored
  * to a higher academyBase for good.
  */
-export const CLUB_SIZE_GENERATION_LIFT: readonly number[] = [5, 5, 2, 2, 2];
+export const CLUB_SIZE_GENERATION_LIFT: readonly number[] = [7, 4, 2, 2, 2];
 
 /**
  * Development edge by club size: each rating's gain in a season is multiplied
@@ -6249,8 +6249,8 @@ export const CLUB_SIZE_GENERATION_LIFT: readonly number[] = [5, 5, 2, 2, 2];
  * equilibrium column) on both sides.
  */
 export const CLUB_SIZE_DEVELOPMENT: Record<"giant" | "big" | "mid" | "small", { growth: number; decline: number }> = {
-  giant: { growth: 1.3, decline: 0.7 },
-  big: { growth: 1.15, decline: 0.85 },
+  giant: { growth: 1.4, decline: 0.6 },
+  big: { growth: 1.2, decline: 0.8 },
   mid: { growth: 1, decline: 1 },
   small: { growth: 1, decline: 1 },
 };
