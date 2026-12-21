@@ -118,3 +118,16 @@ describe("club size development edge", () => {
     expect(loss / n).toBeCloseTo(-1.4, 1);
   });
 });
+
+describe("club size migration", () => {
+  it("backfills a size for every club in a save written before club size existed", async () => {
+    const { migrateLeague } = await import("../../src/db/migrate.js");
+    const league = makeLeague(0, 1);
+    const old = { ...league, teams: league.teams.map(({ size: _s, sizeDrift: _d, ...t }) => t) };
+    const migrated = migrateLeague(old as typeof league);
+    expect(migrated.teams.every((t) => t.size !== undefined)).toBe(true);
+    const fresh = new Map(league.teams.map((t) => [t.tid, t.size]));
+    // Reputations are unchanged, so the backfill lands on the same sizes a new world gives.
+    expect(migrated.teams.every((t) => t.size === fresh.get(t.tid))).toBe(true);
+  });
+});
