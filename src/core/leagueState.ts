@@ -40,7 +40,8 @@ import { isSpectatorTid } from "./spectator.js";
 import type { AwardFormula } from "./awardFormula.js";
 import type { ContinentalFormats } from "./cup/cupShape.js";
 import { seedReputations } from "./teams/reputationSeed.js";
-import { seedClubSizes } from "./teams/clubSize.js";
+import { seedClubSizes, sizeIncome, sizeOf } from "./teams/clubSize.js";
+import { financeScale } from "./finance/budget.js";
 
 export type { StoredTeam } from "./teams/clubs.js";
 export type { ScheduleGame } from "./schedule.js";
@@ -533,9 +534,18 @@ export function createLeagueState(
   // Every club starts with a reputation seeded off where its squad ranks in its
   // division (core/teams/reputationSeed.ts). Rng-free.
   // Club size follows from those reputations (core/teams/clubSize.ts). Rng-free.
+  //
+  // A new world's giants and big clubs are generated stronger, so their opening
+  // wage bill is bigger, while their size income only arrives at the season's
+  // settlement. They are handed one season's size income up front so the
+  // opening charge can't put them in deficit (measured without it: 15 of 882
+  // clubs in deficit in season 1). Rng-free.
   const teams = seedClubSizes(seedReputations(assignConferences(assignAIFormations(
     assignIdentities(league, competitions, userTid, difficulty), league.players, userTid,
-  ), competitions), competitions, league.players), competitions);
+  ), competitions), competitions, league.players), competitions).map((t) => {
+    const grant = sizeIncome(sizeOf(t)) * financeScale(competitions, t.compId);
+    return grant > 0 ? { ...t, budget: t.budget + grant } : t;
+  });
   const schedule = buildCompetitionSchedule(teams, competitions);
 
   // Fog-of-war: stamp the user's initial senior roster as first-observed in

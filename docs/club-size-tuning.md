@@ -88,3 +88,32 @@ Applied after every progression draw (hash-rounded, so the mean is exact and no 
 | 11-15 | 3.0-3.6 | 30-40% | 1.6 | 11 / 6 / 1 / 2 |
 
 **First round where the giants hold all the way through.** The #1-#5 gap target (≥3) is met. Still short: the best squad wins 30-40% (target 45-60%) and there are 5.0 champions per decade (target 3-4.5). Part of that is structural: each league's two giants started with the same head start, so they split titles.
+
+## Round 6: uneven head start [7, 4, 2, 2, 2], development edge 1.4 / 0.6 (giant) and 1.2 / 0.8 (big)
+
+1 seed × 15 seasons. **Meets the realism targets:**
+
+| Metric | Round 6 | Target | `main` |
+|---|---|---|---|
+| Best squad wins, all seasons / seasons 10-15 | 59% / 47% | 45-60% | 13-23% |
+| Champions per decade | 3.4 | 3-4.5 | 6.35 |
+| Top club's title share | 62% | ~66% real | 32% |
+| #1-#5 gap, seasons 10-15 | 3.9 / 2.9 | ≥3 | 1.4-1.9 |
+| Giants' squad rank, seasons 11-15 | 1.6 | ≤3 | — |
+| Top-4 squad in bottom half | 3.3% | ~2% real | 16% |
+| Top-3 squad relegated | 0.4% | 0 real | 0.9% |
+
+Titles by size (giant / big / mid / small): 23 / 2 / 0 / 0 in seasons 1-5, 19 / 4 / 2 / 0 in seasons 6-10, 16 / 6 / 1 / 2 in seasons 11-15.
+
+## Gate: `weakLeaguesAudit`, 20 seasons, seed 1. **FAILS**
+
+| | `main` seed 1 | Branch seed 1 |
+|---|---|---|
+| Solvency | SOLVENT, 0 clubs in deficit | **DEFICIT**: min −£23.6M (season 1, Italy); 15 / 882 at once; deficit in 6 of 42 samples |
+| BIG4 D1 mean OVR at season 21 | 71.0 | **76.4** |
+| France / Serbia D1 at season 21 | 66.2 / 58.0 | 72.8 / 60.4 |
+| BIG4→Serbia | 12.99 | **16.04** (ladder widens) |
+| Ladder | OK | OK, but Greece→Scotland −1.87 on this seed (`main` seed 3 shows the same rung at −1.03, so that one is noise) |
+
+- **The season-1 deficits are mechanical:** giants are generated stronger, so their opening wage bill is bigger, while size income only arrives at settlement. Fixed: a one-season size-income grant at world creation (`leagueState.ts`). Whether deficits remain later is unmeasured.
+- **The OVR rise is the open problem.** Big 5 top-flight squad power by seasons 11-15 (`realismAudit`, seed 1): `main` 81.9, round 1 (market only, no edge) 83.2, round 4 83.1, round 5 83.7, round 6 84.1. So the market levers add ~1.3 to the top flights (talent pulled up from weaker leagues: the ladder widening) and the development edge ~1 more. The audit's all-player D1 mean moves much more (+5.4). The ledger warns that estimator moves with roster make-up (squad mix, prospects carried), so part of that +5 may be composition rather than inflation. It is still the core anti-inflation invariant, though, and not mine to wave through.
