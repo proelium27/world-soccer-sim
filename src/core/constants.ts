@@ -6195,8 +6195,20 @@ export const CLUB_SIZE_TARGET_OFFSET: Record<"giant" | "big" | "mid" | "small", 
  * (OVR above its current squad strength) this much more per OVR point it is
  * short, capped at CLUB_SIZE_HUNGER_MAX. A buy-side multiplier only.
  */
-export const CLUB_SIZE_HUNGER_PER_POINT = 0.1;
-export const CLUB_SIZE_HUNGER_MAX = 0.8;
+export const CLUB_SIZE_HUNGER_PER_POINT = 0.25;
+export const CLUB_SIZE_HUNGER_MAX = 1;
+
+/**
+ * What a big club pays over the odds for a player who would lift its squad
+ * (OVR above its current squad strength), at any squad level: real giants
+ * overpay for stars. Without it a giant at or near its target valued a star
+ * almost exactly as his own club did and the deal never cleared the seller's
+ * reservation (measured: giants with £150-275M budgets still bought ~6-7 players a
+ * season at ~74 OVR against their own squad of 85). Stacks with the hunger.
+ */
+export const CLUB_SIZE_STAR_PREMIUM: Record<"giant" | "big" | "mid" | "small", number> = {
+  giant: 0.3, big: 0.15, mid: 0, small: 0,
+};
 
 /**
  * Keep-side premium by size: how much harder it is to prise a player out of a

@@ -1,6 +1,6 @@
 import type { Player } from "../players/types.js";
 import { sizeKeepPremium } from "../teams/clubSize.js";
-import { CLUB_SIZE_HUNGER_MAX, CLUB_SIZE_HUNGER_PER_POINT } from "../constants.js";
+import { CLUB_SIZE_HUNGER_MAX, CLUB_SIZE_HUNGER_PER_POINT, CLUB_SIZE_STAR_PREMIUM } from "../constants.js";
 import type { ClubContext } from "./clubContext.js";
 import { trueTransferValue } from "../finance/valuation.js";
 import { ROSTER_COMPOSITION } from "../constants.js";
@@ -199,7 +199,9 @@ export function evaluatePlayerForClub(
 /**
  * Club size's pull on a valuation (core/teams/clubSize.ts).
  *
- * Buying: a club below the squad level its size defends values a player who
+ * Buying: a giant or big club pays CLUB_SIZE_STAR_PREMIUM over the odds for any
+ * player who would lift its squad, and a club below the squad level its size
+ * defends also values a player who
  * would lift its squad (OVR above its current squad strength) at
  * 1 + CLUB_SIZE_HUNGER_PER_POINT per point it is short, up to
  * CLUB_SIZE_HUNGER_MAX. This is the counterweight to needMultiplier, which
@@ -213,9 +215,9 @@ export function evaluatePlayerForClub(
 function sizeMultiplier(player: Player, ctx: ClubContext, side: ValuationSide): number {
   const size = ctx.size ?? "mid";
   if (side === "keep") return 1 + sizeKeepPremium(size);
+  if (player.ovr <= ctx.squadStrength) return 1;
   const gap = ctx.sizeGap ?? 0;
-  if (gap <= 0 || player.ovr <= ctx.squadStrength) return 1;
-  return 1 + Math.min(CLUB_SIZE_HUNGER_MAX, CLUB_SIZE_HUNGER_PER_POINT * gap);
+  return 1 + CLUB_SIZE_STAR_PREMIUM[size] + Math.min(CLUB_SIZE_HUNGER_MAX, CLUB_SIZE_HUNGER_PER_POINT * gap);
 }
 
 /** Convenience: just the club-relative value (see evaluatePlayerForClub). */
