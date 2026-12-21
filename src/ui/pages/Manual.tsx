@@ -784,6 +784,20 @@ export function Manual() {
 
         <Section id="world" title="The World">
           <p>
+            <strong>Giants and big clubs.</strong> Every country has a couple of giants and a few big
+            clubs, like real leagues do. They&apos;re picked by reputation across the whole country, so
+            they start in the top flight with the best squads, and one giant usually starts a step
+            ahead of the other. Being big pays. These clubs earn extra commercial income every season,
+            their players develop a little better and decline a little slower, and they&apos;ll pay over
+            the odds for anyone who&apos;d improve their squad. A big club that slips below where it
+            thinks it belongs spends to get back up. When several clubs want the same player, he goes
+            to the biggest one that can afford him. A giant can still have a bad season, though, and a
+            club&apos;s size follows its reputation over the years: keep winning and you can grow into
+            one, keep failing and a giant shrinks. Either way it takes the better part of a decade.
+            Your club has a size too. You get its income and its development edge, while the transfer
+            habits are only for AI clubs.
+          </p>
+          <p>
             A new save drops you into one shared world: sixteen countries. Twelve are in Europe
             (<strong>England</strong>, <strong>Spain</strong>, <strong>Italy</strong>,{" "}
             <strong>Germany</strong>, <strong>France</strong>, the <strong>Netherlands</strong>,{" "}
@@ -3068,6 +3082,7 @@ export function Manual() {
           <p>At season's end, the settlement adds and subtracts the rest:</p>
           <ul>
             <li><strong>Prize money</strong>. $40M for winning the league, $20M for the rest of the top quarter, $10M for the rest of the top half, nothing below that. In a 20-club league that's 2nd&ndash;5th and 6th&ndash;10th; a smaller division pays the same share of its table, so half of it is paid whatever its size.</li>
+            <li><strong>Commercial income</strong>. A giant earns about $160M a season on top of everything else and a big club about $60M, both scaled to the league like the base allocation. Other clubs get nothing here, so you&apos;ll only see this line if your club is a giant or a big club (see <a href="#world">The World</a>).</li>
             <li><strong>Hype revenue</strong>. Every club has a hype score (0&ndash;100) that drifts toward its recent results rather than snapping to them. Hype earns extra revenue (up to ~$30M at max hype), deliberately kept modest so fame stays a bonus and not an engine. Success payouts matter more.</li>
             <li><strong>Scouting spend</strong>. Whatever you set the slider to comes out here.</li>
           </ul>
@@ -3314,8 +3329,9 @@ export function Manual() {
 
         <Section id="ai" title="How AI Clubs Think">
           <p>
-            AI clubs don't run off scripts like "big club buys stars, small club sells." Instead,
-            each club keeps working out its outlook from its actual situation:
+            AI clubs don't run off fixed scripts. Each club keeps working out its outlook from its
+            actual situation (on top of its size, which sets how hard it chases stars; see{" "}
+            <a href="#world">The World</a>):
           </p>
           <ul>
             <li><strong>Ambition</strong>. Win-now pressure, blended from wealth, fame, squad strength, and recent form. An ambitious club pays up for prime-age quality, a low-ambition club builds young.</li>
