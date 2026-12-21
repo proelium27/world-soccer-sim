@@ -97,6 +97,7 @@ for (let s = 0; s < SEASONS; s++) {
     }
   }
   const tier1 = league.competitions.filter((c) => c.tier === 1);
+  const preSize = new Map(league.teams.map((t) => [t.tid, (t as { size?: string }).size]));
   const pre = new Map<number, { power: number; engine: number; compId: number }>();
   for (const comp of league.competitions) {
     const compTeams = league.teams.filter((t) => t.compId === comp.id);
@@ -156,6 +157,8 @@ for (let s = 0; s < SEASONS; s++) {
         power: +powers[i].toFixed(2), pRank: pRank[i], engine: +engines[i].toFixed(4), eRank: eRank[i],
         champ: champ === r.tid, releg: afterTier > 1, form: teamSeasonFormDelta(league.lid, season, r.tid),
         user: r.tid === userTid,
+        size: league.teams.find((t) => t.tid === r.tid)?.size ?? null,
+        preSize: preSize.get(r.tid) ?? null,
       });
     });
 

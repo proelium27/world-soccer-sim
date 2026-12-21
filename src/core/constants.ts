@@ -6179,7 +6179,7 @@ export const CLUB_SIZE_COUNTS = { giant: 2, big: 3, mid: 7 } as const;
 
 /** Extra income a season by size, before the league's finance scale. */
 export const CLUB_SIZE_INCOME: Record<"giant" | "big" | "mid" | "small", number> = {
-  giant: 60_000_000, big: 25_000_000, mid: 0, small: 0,
+  giant: 70_000_000, big: 30_000_000, mid: 0, small: 0,
 };
 
 /**
@@ -6187,7 +6187,7 @@ export const CLUB_SIZE_INCOME: Record<"giant" | "big" | "mid" | "small", number>
  * OVR points above its own competition's mean.
  */
 export const CLUB_SIZE_TARGET_OFFSET: Record<"giant" | "big" | "mid" | "small", number> = {
-  giant: 6, big: 3, mid: 0, small: -3,
+  giant: 8, big: 4, mid: 0, small: -3,
 };
 
 /**
@@ -6195,15 +6195,15 @@ export const CLUB_SIZE_TARGET_OFFSET: Record<"giant" | "big" | "mid" | "small", 
  * (OVR above its current squad strength) this much more per OVR point it is
  * short, capped at CLUB_SIZE_HUNGER_MAX. A buy-side multiplier only.
  */
-export const CLUB_SIZE_HUNGER_PER_POINT = 0.08;
-export const CLUB_SIZE_HUNGER_MAX = 0.6;
+export const CLUB_SIZE_HUNGER_PER_POINT = 0.1;
+export const CLUB_SIZE_HUNGER_MAX = 0.8;
 
 /**
  * Keep-side premium by size: how much harder it is to prise a player out of a
  * bigger club. Multiplies the seller's reservation.
  */
 export const CLUB_SIZE_KEEP_PREMIUM: Record<"giant" | "big" | "mid" | "small", number> = {
-  giant: 0.3, big: 0.15, mid: 0, small: 0,
+  giant: 0.4, big: 0.2, mid: 0, small: 0,
 };
 
 /**
@@ -6212,4 +6212,14 @@ export const CLUB_SIZE_KEEP_PREMIUM: Record<"giant" | "big" | "mid" | "small", n
  * sustained run of results to change size: about a decade or more end to end.
  */
 export const CLUB_SIZE_DRIFT_SEASONS = 5;
+
+/**
+ * Head start a top flight's strongest clubs are generated with, strongest
+ * first, in OVR points of squad (and academy) strength: its giants, then its
+ * big clubs. Zero-sum within the division (generateDivisionTeams takes it back
+ * evenly from the rest), so league means and the country ladder are untouched.
+ * The academy share is what makes it last: a giant's youth intake is anchored
+ * to a higher academyBase for good.
+ */
+export const CLUB_SIZE_GENERATION_LIFT: readonly number[] = [5, 5, 2, 2, 2];
 

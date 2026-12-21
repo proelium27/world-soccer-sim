@@ -10,7 +10,7 @@ import {
 } from "../competitions.js";
 import type { NationalityWeights } from "../players/nationalities.js";
 import {
-  NUM_TEAMS, NUM_TEAMS_D2, LEAGUE_BASE, TEAM_STRENGTH_SPREAD, DIVISION_2_OFFSET,
+  NUM_TEAMS, NUM_TEAMS_D2, LEAGUE_BASE, TEAM_STRENGTH_SPREAD, DIVISION_2_OFFSET, CLUB_SIZE_GENERATION_LIFT,
   divisionStrengthOffset,
   ROSTER_COMPOSITION,
   CONTRACT_LENGTH_MIN, CONTRACT_LENGTH_MAX, type ProgressionModel,
@@ -100,6 +100,14 @@ export function generateDivisionTeams(
   // so players' ages and contracts line up with the save. Trailing and
   // defaulted so world generation is byte-identical.
   season: number = STARTING_SEASON,
+  /**
+   * Extra strength for the division's strongest clubs, strongest first (club
+   * size: the giants and big clubs a top flight starts with). Zero-sum: the
+   * total is taken back evenly from every other club, so the division's mean
+   * and every calibration on it are unchanged. Empty (the default) leaves the
+   * evenly spaced targets exactly as they were.
+   */
+  topLift: readonly number[] = [],
 ): { teams: LeagueTeam[]; players: Player[]; nextPid: number } {
   const teams: LeagueTeam[] = [];
   const players: Player[] = [];
@@ -115,6 +123,14 @@ export function generateDivisionTeams(
   for (let i = targets.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
     [targets[i], targets[j]] = [targets[j], targets[i]];
+  }
+  // Club size's head start, applied after the shuffle so no draw moves: the
+  // strongest targets get `topLift`, the rest pay for it evenly.
+  const lifts = topLift.slice(0, Math.max(0, count - 1));
+  if (lifts.length > 0) {
+    const order = targets.map((_, i) => i).sort((a, b) => targets[b] - targets[a] || a - b);
+    const payback = lifts.reduce((a, b) => a + b, 0) / (count - lifts.length);
+    order.forEach((idx, rank) => { targets[idx] += rank < lifts.length ? lifts[rank] : -payback; });
   }
 
   for (let i = 0; i < count; i++) {
@@ -230,6 +246,7 @@ export function generateWorld(
         tierOffset + competitionStrengthOffset(comp),
         tierOffset + competitionAcademyOffset(comp),
         comp.id, genSeed, pid, comp.country, competitionNationalities(comp), model,
+        STARTING_SEASON, comp.tier === 1 ? CLUB_SIZE_GENERATION_LIFT : [],
       );
       pid = result.nextPid;
       tidCursor += competitionTeamCount(comp);
