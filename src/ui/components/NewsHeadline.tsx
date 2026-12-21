@@ -157,5 +157,7 @@ export function newsHeadlineNode(item: FeedItem, ctx: NewsHeadlineContext): Reac
       const { from, to } = unpackPositionChange(e.detail);
       return <>{playerLink(player)} is now a {to}, after playing at {from}</>;
     }
+    case "termsLapsed":
+      return <>Your {currency.format(e.detail)} deal for {playerLink(player)} lapsed: the window shut before he signed</>;
   }
 }

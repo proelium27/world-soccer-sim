@@ -25,6 +25,14 @@ import {
   COUNTER_PADDING_START, COUNTER_PADDING_DECAY,
 } from "../constants.js";
 import { spendPolicy, affordable } from "../finance/debt.js";
+import { appealScore } from "./clubAppeal.js";
+import type { NewsEvent } from "../newsEvents.js";
+import { SUMMER_WINDOW_CLOSE_MATCHDAY, TRANSFER_DEADLINE_MATCHDAY } from "../calendar.js";
+import {
+  openingDemand, respondToTerms, validTermsLength, playerTemperament,
+  TERMS_SEED_SALT, TERMS_ROLL_COUNT,
+  type PersonalTerms, type TermsOffer,
+} from "./personalTerms.js";
 
 /** One user↔club transfer talk over a player, scoped to a single window. */
 export interface TransferNegotiation {
@@ -37,8 +45,15 @@ export interface TransferNegotiation {
   offers: number[];
   /** The seller's current counter-offer — an amount they will accept right now. */
   counter: number | null;
-  /** "collapsed" = the club has ended talks for the rest of the window. */
-  status: "open" | "accepted" | "collapsed";
+  /**
+   * "open" = haggling over the fee. "terms" = the fee is agreed and the player
+   * is negotiating his contract (`terms`); nothing has been paid yet.
+   * "accepted" = the deal executed. "collapsed" = talks are over for the rest
+   * of the window, with the club (no `terms`) or with the player (`terms` set).
+   */
+  status: "open" | "terms" | "accepted" | "collapsed";
+  /** Personal terms, present from the moment the fee is agreed (personalTerms.ts). */
+  terms?: PersonalTerms;
 }
 
 /**
@@ -302,8 +317,9 @@ export function acquisitionWageCharge(league: LeagueStore, player: Player): numb
  * Move a player between clubs for a fee: rosters swap membership, the fee
  * moves buyer→seller (money is conserved), the deal is logged, and the buyer
  * additionally pays any mid-season wage charge (acquisitionWageCharge). The
- * player's contract travels with them untouched (contracts are never
- * negotiated).
+ * player's contract travels with them untouched: an AI deal or a sale never
+ * renegotiates it, and the user's purchases stamp the agreed personal terms on
+ * AFTER this returns (completePurchase), so it always sees his old contract.
  */
 export function executeTransfer(
   league: LeagueStore,
@@ -406,10 +422,139 @@ function upsertNegotiation(
 }
 
 /**
+ * The user's club's spending policy this season: how far into its overdraft it
+ * may go, and whether it is under a registration embargo. Exported so the
+ * Transfers page judges affordability by the same rule the actions do.
+ */
+export function userSpendPolicy(league: LeagueStore, user: StoredTeam): ReturnType<typeof spendPolicy> {
+  return spendPolicy(
+    league.debtSanctions,
+    league.season,
+    user.tid,
+    financeScaleFor(
+      league.competitions, user.compId, user.tid, league.meta.userTid, league.difficulty,
+    ),
+  );
+}
+
+/** Everything a user purchase is checked against, resolved once per action. */
+interface PurchaseContext {
+  ws: Extract<ReturnType<typeof transferWindowState>, { open: true }>;
+  user: StoredTeam;
+  seller: StoredTeam;
+  player: Player;
+  policy: ReturnType<typeof spendPolicy>;
+  /** The player's appeal score for the user's club, coming from the seller. */
+  appeal: number;
+}
+
+/**
+ * Every gate on the user buying `pid` from `sellerTid` (or from whichever club
+ * holds him, when null), except money: each stage checks the budget against
+ * its own figure. Shared by the fee stage and the signing, and re-run at the
+ * signing because the world moves in between (a parallel deal sold a teammate,
+ * the AI market bought him, his club loaned him out, the window shut).
+ */
+function purchaseContext(
+  league: LeagueStore,
+  pid: number,
+  sellerTid: number | null,
+): PurchaseContext | null {
+  const ws = transferWindowState(league);
+  if (!ws.open) return null;
+
+  const userTid = league.meta.userTid;
+  const user = league.teams.find((t) => t.tid === userTid);
+  const seller = sellerTid === null
+    ? league.teams.find((t) => t.tid !== userTid && t.roster.includes(pid))
+    : league.teams.find((t) => t.tid === sellerTid);
+  const player = league.players.find((p) => p.pid === pid);
+  if (!user || !seller || !player) return null;
+  if (seller.tid === userTid || !seller.roster.includes(pid)) return null;
+  // A player out on loan physically sits on the loanee's roster but is owned
+  // by his parent — the loanee can't sell what it doesn't own, or the live
+  // loan would be orphaned and processLoanReturns would later duplicate the
+  // pid onto the parent's roster too.
+  if (league.activeLoans.some((l) => l.pid === pid)) return null;
+  // One move per window, for the user exactly as for an AI buyer — a player
+  // his new club signed days ago isn't going anywhere yet (see
+  // movedThisWindow). Exempting the user here would just hand him the flip.
+  if (movedThisWindow(league.transfers, ws.season, ws.window).has(pid)) return null;
+  if (!hasRosterRoom(user)) return null;
+
+  // A registration embargo stops the deal outright, whatever the price — that
+  // is the point of it, and it is why it is asked separately from the budget.
+  const policy = userSpendPolicy(league, user);
+  if (policy.embargoed) return null;
+
+  const playerMap = new Map(league.players.map((p) => [p.pid, p]));
+  if (!isForSaleOrRefusing(seller, playerMap, pid, league.competitions)) return null;
+  // A top club's star from a big season simply isn't for sale (see
+  // protectedStars.ts). The bar the USER faces widens on the harder
+  // difficulties; the AI market keeps using the shipped one.
+  if (isProtectedStar(
+    lastCompletedSeason(league), league.competitions, seller.tid, player,
+    userProtectedStarBar(league.difficulty),
+  )) return null;
+  // ...and even a selling club's willingness isn't enough on its own: a good
+  // player won't drop to a much smaller club, whoever is managing it (see
+  // playerWill.ts). The user is gated here exactly like an AI buyer.
+  if (refusesMoveToClub(player, seller, user, league.players, league.competitions)) return null;
+  // A player who'd rather not come (Reluctant, playerChoice.ts) turns the bid
+  // down, as he'd turn down an AI club he doesn't fancy.
+  const choice = playerChoice({
+    teams: league.teams, players: league.players, competitions: league.competitions,
+    season: league.season, played: league.played,
+  }, user.tid);
+  if (choice.reluctant(player, seller.tid)) return null;
+  // The user's league registration rules bind him like any club (foreignRules.ts).
+  if (leagueRegistrationBlock(league, user.tid, player) !== null) return null;
+  if (departsAtRollover(league, player)) return null;
+
+  // His view of the user's club, measured from the seller: the same score
+  // `reluctant` just read, now setting how much he asks (personalTerms.ts).
+  const userCtx = choice.contexts.get(user.tid);
+  const sellerCtx = choice.contexts.get(seller.tid);
+  const appeal = userCtx && sellerCtx
+    ? appealScore(player, userCtx, { stature: sellerCtx.stature, club: sellerCtx }).score
+    : 0;
+
+  return { ws, user, seller, player, policy, appeal };
+}
+
+/**
+ * The fee is agreed: open personal terms instead of executing. His demand is
+ * fixed now, for the rest of the window, so it can't drift while you haggle.
+ */
+function openTerms(
+  league: LeagueStore,
+  ctx: PurchaseContext,
+  negotiation: TransferNegotiation,
+  fee: number,
+  clauses: ProposedClause[],
+): TransferNegotiation {
+  // Every roll his haggling needs, drawn once now from the window's own seed
+  // and stored, so it's fixed for the window and never touches the shared rng.
+  const rng = mulberry32(
+    windowSeed(league.lid, ctx.ws.season, ctx.ws.window, ctx.player.pid, TERMS_SEED_SALT),
+  );
+  const rolls = Array.from({ length: TERMS_ROLL_COUNT }, () => rng());
+  const demand = openingDemand(
+    ctx.player, league.season, ctx.appeal, playerTemperament(league.lid, ctx.player.pid), rolls,
+  );
+  return {
+    ...negotiation,
+    status: "terms",
+    terms: { agreedFee: fee, clauses, ...demand, offers: [], counter: null },
+  };
+}
+
+/**
  * The user offers `amount` for another club's player. No-op unless a window
  * is open, the player is on another club's roster and for sale, the amount is
  * within budget, and talks haven't already ended this window. On acceptance
- * the transfer executes immediately at the offered fee.
+ * talks move to personal terms (status "terms"); nothing is paid until the
+ * player signs (offerPersonalTerms / acceptPlayerTerms).
  */
 export function makeTransferOffer(
   league: LeagueStore,
@@ -423,23 +568,9 @@ export function makeTransferOffer(
    */
   clauses: ProposedClause[] = [],
 ): LeagueStore {
-  const ws = transferWindowState(league);
-  if (!ws.open) return league;
-
-  const userTid = league.meta.userTid;
-  const user = league.teams.find((t) => t.tid === userTid);
-  const seller = league.teams.find((t) => t.tid !== userTid && t.roster.includes(pid));
-  const player = league.players.find((p) => p.pid === pid);
-  if (!user || !seller || !player) return league;
-  // A player out on loan physically sits on the loanee's roster but is owned
-  // by his parent — the loanee can't sell what it doesn't own, or the live
-  // loan would be orphaned and processLoanReturns would later duplicate the
-  // pid onto the parent's roster too.
-  if (league.activeLoans.some((l) => l.pid === pid)) return league;
-  // One move per window, for the user exactly as for an AI buyer — a player
-  // his new club signed days ago isn't going anywhere yet (see
-  // movedThisWindow). Exempting the user here would just hand him the flip.
-  if (movedThisWindow(league.transfers, ws.season, ws.window).has(pid)) return league;
+  const ctx = purchaseContext(league, pid, null);
+  if (!ctx) return league;
+  const { ws, user, seller, player, policy } = ctx;
 
   const offer = Math.round(amount);
   const wageCharge = acquisitionWageCharge(league, player);
@@ -451,42 +582,8 @@ export function makeTransferOffer(
   // could not have afforded outright.
   // The overdraft is what makes an ambitious signing possible at all: the club
   // may spend into the red up to its own limit, rather than only out of cash in
-  // hand. A registration embargo stops the deal outright, whatever the price —
-  // that is the point of it, and it is why the two are asked separately.
-  const policy = spendPolicy(
-    league.debtSanctions,
-    league.season,
-    user.tid,
-    financeScaleFor(
-      league.competitions, user.compId, user.tid, league.meta.userTid, league.difficulty,
-    ),
-  );
-  if (policy.embargoed) return league;
+  // hand.
   if (!affordable(user.budget, offer + wageCharge, policy)) return league;
-  if (!hasRosterRoom(user)) return league;
-
-  const playerMap = new Map(league.players.map((p) => [p.pid, p]));
-  if (!isForSaleOrRefusing(seller, playerMap, pid, league.competitions)) return league;
-  // A top club's star from a big season simply isn't for sale (see
-  // protectedStars.ts). The bar the USER faces widens on the harder
-  // difficulties; the AI market keeps using the shipped one.
-  if (isProtectedStar(
-    lastCompletedSeason(league), league.competitions, seller.tid, player,
-    userProtectedStarBar(league.difficulty),
-  )) return league;
-  // ...and even a selling club's willingness isn't enough on its own: a good
-  // player won't drop to a much smaller club, whoever is managing it (see
-  // playerWill.ts). The user is gated here exactly like an AI buyer.
-  if (refusesMoveToClub(player, seller, user, league.players, league.competitions)) return league;
-  // A player who'd rather not come (Reluctant, playerChoice.ts) turns the bid
-  // down, as he'd turn down an AI club he doesn't fancy.
-  if (playerChoice({
-    teams: league.teams, players: league.players, competitions: league.competitions,
-    season: league.season, played: league.played,
-  }, user.tid).reluctant(player, seller.tid)) return league;
-  // The user's league registration rules bind him like any club (foreignRules.ts).
-  if (leagueRegistrationBlock(league, user.tid, player) !== null) return league;
-  if (departsAtRollover(league, player)) return league;
 
   const existing = league.negotiations.find(
     (n) => n.pid === pid && n.season === ws.season && n.window === ws.window,
@@ -507,40 +604,31 @@ export function makeTransferOffer(
   // same sum is measured against the buyer's ceiling, so demanding a sell-on
   // costs you the cash you could otherwise have asked for rather than being
   // free money on top.
-  const clauseValue = clauseExpectedValue(league, pid, userTid, offer, clauses);
+  const clauseValue = clauseExpectedValue(league, pid, user.tid, offer, clauses);
   const outcome = respondToOffer(reservation, offer + clauseValue, priorOffers);
 
-  const negotiation: TransferNegotiation = {
+  let negotiation: TransferNegotiation = {
     pid,
     sellerTid: seller.tid,
     season: ws.season,
     window: ws.window,
     offers: [...priorOffers, offer],
     counter: outcome.kind === "countered" ? outcome.counter : null,
-    status:
-      outcome.kind === "accepted" ? "accepted"
-      : outcome.kind === "collapsed" ? "collapsed"
-      : "open",
+    status: outcome.kind === "collapsed" ? "collapsed" : "open",
   };
-
-  let updated: LeagueStore = { ...league, negotiations: upsertNegotiation(league, negotiation) };
-  if (outcome.kind === "accepted") {
-    // The cash is exactly what he offered. `outcome.fee` carries the clause
-    // value the seller weighed and is not what changes hands.
-    updated = executeTransfer(
-      updated, pid, seller.tid, userTid, offer, wageCharge, ws.season, ws.window,
-      clauses,
-    );
-  }
-  return updated;
+  // The cash is exactly what he offered. `outcome.fee` carries the clause
+  // value the seller weighed and is not what changes hands.
+  if (outcome.kind === "accepted") negotiation = openTerms(league, ctx, negotiation, offer, clauses);
+  return { ...league, negotiations: upsertNegotiation(league, negotiation) };
 }
 
 /**
- * Accept the seller's current counter-offer: the transfer executes at exactly
- * the countered fee. No-op without an open negotiation holding a counter the
- * user can afford — and the sale conditions (depth floor, contract expiry)
- * are re-checked here, since the roster may have changed since the counter
- * was made (e.g. a parallel negotiation already sold a teammate).
+ * Accept the seller's current counter-offer: the fee is agreed at exactly the
+ * countered amount and talks move to personal terms. No-op without an open
+ * negotiation holding a counter the user can afford — and the sale conditions
+ * (depth floor, contract expiry) are re-checked here, since the roster may
+ * have changed since the counter was made (e.g. a parallel negotiation already
+ * sold a teammate).
  */
 export function acceptCounterOffer(
   league: LeagueStore,
@@ -556,54 +644,231 @@ export function acceptCounterOffer(
   if (!negotiation || negotiation.status !== "open" || negotiation.counter === null) {
     return league;
   }
+  const ctx = purchaseContext(league, pid, negotiation.sellerTid);
+  if (!ctx) return league;
 
-  const user = league.teams.find((t) => t.tid === league.meta.userTid);
-  const seller = league.teams.find((t) => t.tid === negotiation.sellerTid);
-  const player = league.players.find((p) => p.pid === pid);
-  if (!user || !seller || !player) return league;
-  // A player who went out on loan since the counter was made is no longer the
-  // seller's to sell (see makeTransferOffer).
-  if (league.activeLoans.some((l) => l.pid === pid)) return league;
-  // ...and one who has moved clubs since it was made is settled for the window,
-  // whoever countered. Re-checked here rather than trusted from offer time for
-  // the same reason the depth floor is: the world moves between the two.
-  if (movedThisWindow(league.transfers, ws.season, ws.window).has(pid)) return league;
-  const wageCharge = acquisitionWageCharge(league, player);
+  const wageCharge = acquisitionWageCharge(league, ctx.player);
   // The counter is a CASH price the seller has already named, so meeting it in
   // cash is all that is required. Any add-ons attached here ride on top and can
   // only make the deal more attractive to him, never less — to pay less cash
   // instead, make a fresh offer with the add-ons on it.
   if (!clausesAreValid(clauses, negotiation.counter)) return league;
-  if (negotiation.counter + wageCharge > user.budget) return league;
-  if (!hasRosterRoom(user)) return league;
+  if (!affordable(ctx.user.budget, negotiation.counter + wageCharge, ctx.policy)) return league;
 
-  const playerMap = new Map(league.players.map((p) => [p.pid, p]));
-  if (!isForSaleOrRefusing(seller, playerMap, pid, league.competitions)) return league;
-  // A top club's star from a big season simply isn't for sale (see
-  // protectedStars.ts). The bar the USER faces widens on the harder
-  // difficulties; the AI market keeps using the shipped one.
-  if (isProtectedStar(
-    lastCompletedSeason(league), league.competitions, seller.tid, player,
-    userProtectedStarBar(league.difficulty),
-  )) return league;
-  // ...and even a selling club's willingness isn't enough on its own: a good
-  // player won't drop to a much smaller club, whoever is managing it (see
-  // playerWill.ts). The user is gated here exactly like an AI buyer.
-  if (refusesMoveToClub(player, seller, user, league.players, league.competitions)) return league;
-  // A player who'd rather not come (Reluctant, playerChoice.ts) turns the bid
-  // down, as he'd turn down an AI club he doesn't fancy.
-  if (playerChoice({
-    teams: league.teams, players: league.players, competitions: league.competitions,
-    season: league.season, played: league.played,
-  }, user.tid).reluctant(player, seller.tid)) return league;
-  // The user's league registration rules bind him like any club (foreignRules.ts).
-  if (leagueRegistrationBlock(league, user.tid, player) !== null) return league;
-  if (departsAtRollover(league, player)) return league;
+  const agreed = openTerms(league, ctx, negotiation, negotiation.counter, clauses);
+  return { ...league, negotiations: upsertNegotiation(league, agreed) };
+}
 
-  const accepted: TransferNegotiation = { ...negotiation, status: "accepted" };
-  const updated: LeagueStore = { ...league, negotiations: upsertNegotiation(league, accepted) };
-  return executeTransfer(
-    updated, pid, seller.tid, user.tid, negotiation.counter, wageCharge, ws.season, ws.window,
-    clauses,
+/**
+ * The wage charged at signing on the agreed terms: acquisitionWageCharge, at
+ * his NEW salary rather than his old one. Delegates rather than duplicating
+ * the rule, so any change to how a mid-season wage is charged applies here too.
+ */
+export function termsWageCharge(league: LeagueStore, player: Player, salary: number): number {
+  return acquisitionWageCharge(league, { ...player, contract: { ...player.contract, salary } });
+}
+
+/** The negotiation for `pid` in the open window, if it is at the personal-terms stage. */
+function termsNegotiation(league: LeagueStore, pid: number): TransferNegotiation | null {
+  const ws = transferWindowState(league);
+  if (!ws.open) return null;
+  const n = league.negotiations.find(
+    (x) => x.pid === pid && x.season === ws.season && x.window === ws.window,
   );
+  return n && n.status === "terms" && n.terms ? n : null;
+}
+
+/**
+ * Sign him: every gate re-checked, the budget checked against the fee plus the
+ * mid-season wage at his NEW salary, then the agreed contract stamped on and
+ * the transfer executed at the agreed fee with the agreed add-ons. Returns null
+ * when something blocks it, so the caller can leave the talks untouched rather
+ * than burn a round on a deal that couldn't have gone through.
+ */
+function signingContext(
+  league: LeagueStore,
+  negotiation: TransferNegotiation,
+  offer: TermsOffer,
+): PurchaseContext | null {
+  const ctx = purchaseContext(league, negotiation.pid, negotiation.sellerTid);
+  if (!ctx || !negotiation.terms) return null;
+  const due = negotiation.terms.agreedFee + termsWageCharge(league, ctx.player, offer.salary);
+  if (!affordable(ctx.user.budget, due, ctx.policy)) return null;
+  return ctx;
+}
+
+function completePurchase(
+  league: LeagueStore,
+  ctx: PurchaseContext,
+  negotiation: TransferNegotiation,
+  offer: TermsOffer,
+): LeagueStore {
+  const terms = negotiation.terms!;
+  const pid = negotiation.pid;
+  const signed: TransferNegotiation = { ...negotiation, status: "accepted" };
+  // The deal executes on his OLD contract and the new one is stamped on after,
+  // so anything executeTransfer reads off the player sees what the seller was
+  // actually paying him. The buyer's wage charge is passed in at the new salary.
+  const moved = executeTransfer(
+    { ...league, negotiations: upsertNegotiation(league, signed) },
+    pid, ctx.seller.tid, ctx.user.tid, terms.agreedFee,
+    termsWageCharge(league, ctx.player, offer.salary), ctx.ws.season, ctx.ws.window, terms.clauses,
+  );
+  return {
+    ...moved,
+    players: moved.players.map((p) =>
+      p.pid === pid
+        ? { ...p, contract: { salary: offer.salary, expiresSeason: league.season + offer.lengthSeasons } }
+        : p,
+    ),
+  };
+}
+
+/**
+ * True when an agreed deal can never go through this window, whatever the user
+ * does: the selling club no longer holds him (sold, released), he's gone out on
+ * loan, or he has already moved this window. Unlike a full squad or an embargo,
+ * nothing the user can sort out brings these back before the window shuts.
+ */
+function termsDealDead(league: LeagueStore, n: TransferNegotiation): boolean {
+  const seller = league.teams.find((t) => t.tid === n.sellerTid);
+  if (!seller || !seller.roster.includes(n.pid)) return true;
+  if (league.activeLoans.some((l) => l.pid === n.pid)) return true;
+  return movedThisWindow(league.transfers, n.season, n.window).has(n.pid);
+}
+
+/**
+ * Why a deal at personal terms can't be signed right now, for the page:
+ * "dead" (it never can this window, see termsDealDead), "blocked" (a gate the
+ * user may still clear: squad full, embargo, league rules, he has gone off the
+ * idea), or null when it can go through. The actions no-op in both states, so
+ * the page explains instead of offering buttons that do nothing.
+ */
+export function termsBlockReason(league: LeagueStore, pid: number): "dead" | "blocked" | null {
+  const negotiation = termsNegotiation(league, pid);
+  if (!negotiation) return null;
+  if (termsDealDead(league, negotiation)) return "dead";
+  return purchaseContext(league, pid, negotiation.sellerTid) === null ? "blocked" : null;
+}
+
+/**
+ * Close out deals left at personal terms that can no longer complete. Run after
+ * every sim (simThrough), since that is what moves time past a deadline and
+ * runs the in-season AI market.
+ *
+ *  - The window shut before he signed: the deal lapses, and a "termsLapsed"
+ *    news item says so on the user's feed (detail = the agreed fee), so an
+ *    agreed fee never just vanishes.
+ *  - The deal is dead (termsDealDead): collapsed quietly. The move that killed
+ *    it is already in the feed as a transfer or loan.
+ *
+ * No money moved on either path, so there is nothing to unwind. Returns the
+ * same object when nothing changed.
+ */
+export function settleUnsignedTerms(league: LeagueStore): LeagueStore {
+  if (!league.negotiations.some((n) => n.status === "terms")) return league;
+  const ws = transferWindowState(league);
+  const lapsed: NewsEvent[] = [];
+  let changed = false;
+  const negotiations = league.negotiations.map((n): TransferNegotiation => {
+    if (n.status !== "terms") return n;
+    const shut = !ws.open || ws.season !== n.season || ws.window !== n.window;
+    if (shut) {
+      changed = true;
+      lapsed.push({
+        type: "termsLapsed",
+        pid: n.pid,
+        tid: league.meta.userTid,
+        season: n.season,
+        matchday: n.window === "summer" ? SUMMER_WINDOW_CLOSE_MATCHDAY : TRANSFER_DEADLINE_MATCHDAY,
+        detail: n.terms?.agreedFee ?? 0,
+      });
+      return { ...n, status: "collapsed" };
+    }
+    if (termsDealDead(league, n)) {
+      changed = true;
+      return { ...n, status: "collapsed" };
+    }
+    return n;
+  });
+  if (!changed) return league;
+  return {
+    ...league,
+    negotiations,
+    newsEvents: lapsed.length > 0 ? [...league.newsEvents, ...lapsed] : league.newsEvents,
+  };
+}
+
+/** Deals in the open window waiting on personal terms (for the pre-deadline warning). */
+export function pendingTerms(league: LeagueStore): TransferNegotiation[] {
+  return currentNegotiations(league).filter((n) => n.status === "terms");
+}
+
+/**
+ * Offer the player a contract: per-season `salary` over `lengthSeasons`. He
+ * signs (the deal executes), counters, or walks (the deal is dead for the
+ * window and no money moves). No-op unless talks are at the terms stage and
+ * the signing could actually go through at this salary, so a click that
+ * couldn't complete never costs a round.
+ */
+export function offerPersonalTerms(
+  league: LeagueStore,
+  pid: number,
+  salary: number,
+  lengthSeasons: number,
+): LeagueStore {
+  const negotiation = termsNegotiation(league, pid);
+  if (!negotiation) return league;
+  const terms = negotiation.terms!;
+  const offer: TermsOffer = { salary: Math.round(salary), lengthSeasons };
+  if (!Number.isFinite(offer.salary) || offer.salary <= 0 || !validTermsLength(lengthSeasons)) {
+    return league;
+  }
+  const ctx = signingContext(league, negotiation, offer);
+  if (!ctx) return league;
+
+  const outcome = respondToTerms(terms, offer);
+  if (outcome.kind === "accepted") {
+    return completePurchase(
+      league, ctx, { ...negotiation, terms: { ...terms, offers: [...terms.offers, offer] } }, offer,
+    );
+  }
+  const next: TransferNegotiation = {
+    ...negotiation,
+    status: outcome.kind === "walked" ? "collapsed" : "terms",
+    terms: {
+      ...terms,
+      offers: [...terms.offers, offer],
+      counter: outcome.kind === "countered" ? outcome.counter : null,
+      ...(outcome.kind === "walked" ? { walkReason: outcome.reason } : {}),
+    },
+  };
+  return { ...league, negotiations: upsertNegotiation(league, next) };
+}
+
+/**
+ * Sign him on his own current terms: his counter if he has made one, else his
+ * opening ask. No-op when the signing is blocked (see signingContext).
+ */
+export function acceptPlayerTerms(league: LeagueStore, pid: number): LeagueStore {
+  const negotiation = termsNegotiation(league, pid);
+  if (!negotiation) return league;
+  const terms = negotiation.terms!;
+  const offer = terms.counter ?? terms.ask;
+  const ctx = signingContext(league, negotiation, offer);
+  if (!ctx) return league;
+  return completePurchase(league, ctx, negotiation, offer);
+}
+
+/**
+ * Walk away from personal terms. The deal is dead for the window, exactly as
+ * if he had walked: the agreed fee is never paid.
+ */
+export function withdrawFromTerms(league: LeagueStore, pid: number): LeagueStore {
+  const negotiation = termsNegotiation(league, pid);
+  if (!negotiation) return league;
+  return {
+    ...league,
+    negotiations: upsertNegotiation(league, { ...negotiation, status: "collapsed" }),
+  };
 }

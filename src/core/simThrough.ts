@@ -25,6 +25,7 @@ import { hashInts, mulberry32 } from "../engine/rng.js";
 import type { StoredTeam } from "./teams/clubs.js";
 import { assignAIFormations } from "./teams/clubs.js";
 import { playerGoalTotals, detectMatchdayNewsEvents } from "./newsEvents.js";
+import { settleUnsignedTerms } from "./transfers/negotiation.js";
 import type { NewsEvent } from "./newsEvents.js";
 import { computePowerRankingSnapshot } from "./teams/powerRanking.js";
 import type { PowerRankingSnapshot } from "./teams/powerRanking.js";
@@ -764,5 +765,9 @@ export function simThrough(
   // archived cups its qualification reads (useSimWorker detaches them). The
   // main thread draws it on the full league instead (useSimWorker), and
   // headless callers get it from simOffseason, which has the archives.
-  return out;
+  //
+  // A deal still at personal terms when the deadline passes lapses, with a
+  // news item, and one the in-season market has killed is closed out
+  // (settleUnsignedTerms). User-only state, no rng.
+  return settleUnsignedTerms(out);
 }

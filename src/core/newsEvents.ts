@@ -17,7 +17,13 @@ export type NewsEventType =
   | "standoutRating"
   | "goalMilestoneSeason"
   | "goalMilestoneCareer"
-  | "positionChange";
+  | "positionChange"
+  /**
+   * The user agreed a fee but the window shut before the player signed his
+   * personal terms (transfers/negotiation.ts settleUnsignedTerms). `detail` is
+   * the agreed fee, `tid` the user's club, `matchday` the window's last.
+   */
+  | "termsLapsed";
 
 /**
  * A player accomplishment surfaced on the News Feed, interleaved there with
@@ -224,6 +230,9 @@ export function newsEventScope(e: NewsEvent): "world" | "league" {
     // down; this keeps what survives it in the leagues that care.
     case "positionChange":
       return "league";
+    // Only ever about the user's own club, which sees all its own news anyway.
+    case "termsLapsed":
+      return "league";
   }
 }
 
@@ -243,6 +252,7 @@ export function isNewsworthy(e: NewsEvent): boolean {
     case "hattrick":
     case "standoutRating":
     case "positionChange":
+    case "termsLapsed":
       return true;
   }
 }
