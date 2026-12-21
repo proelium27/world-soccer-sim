@@ -38,7 +38,7 @@ import { playDomesticRound } from "./domesticCup/simCup.js";
 import { dueCupRound, dueCupLeg, cupFinalists, playInDue, playoffDue, koFinalRound } from "./cup/cup.js";
 import { leaguePhaseDue } from "./cup/leaguePhase.js";
 import { playKnockoutLeg, playPlayIn, playLeaguePhaseRound, playPlayoff } from "./cup/simCup.js";
-import { clampBudget, financeScaleFor, domesticCupScaleFor } from "./finance/budget.js";
+import { creditTeam, financeScaleFor, domesticCupScaleFor } from "./finance/budget.js";
 import { initInternationalCampaign } from "./international/index.js";
 import { reviewSeason, tablesByCompetition } from "./manager/index.js";
 import { playPromotionPlayoffs, drawPromotionPlayoffs, promotionPlayoffRoundsLeft } from "./promotionPlayoff.js";
@@ -397,10 +397,12 @@ export function simThrough(
         return prize
           ? {
               ...t,
-              budget: clampBudget(
+              ...creditTeam(
+                t,
                 t.budget + prize,
                 financeScaleFor(league.competitions, t.compId, t.tid, league.meta.userTid, league.difficulty),
-                t.hype,
+                t.tid === league.meta.userTid,
+                "income",
               ),
             }
           : t;
@@ -735,10 +737,7 @@ export function simThrough(
     }).manager
     : league.manager;
 
-  // A deal still at personal terms when the deadline passes lapses, with a
-  // news item, and one the in-season market has killed is closed out
-  // (settleUnsignedTerms). User-only state, no rng.
-  return settleUnsignedTerms({
+  const out: LeagueStore = {
     ...league,
     teams: currentTeams,
     players: currentPlayers,
@@ -760,5 +759,15 @@ export function simThrough(
     promotionPlayoffs,
     titlePlayoffs,
     superCups,
-  });
+  };
+  // The Club World Cup is NOT drawn here, although this is the moment its
+  // summer begins: in the game this runs in the worker, which never sees the
+  // archived cups its qualification reads (useSimWorker detaches them). The
+  // main thread draws it on the full league instead (useSimWorker), and
+  // headless callers get it from simOffseason, which has the archives.
+  //
+  // A deal still at personal terms when the deadline passes lapses, with a
+  // news item, and one the in-season market has killed is closed out
+  // (settleUnsignedTerms). User-only state, no rng.
+  return settleUnsignedTerms(out);
 }

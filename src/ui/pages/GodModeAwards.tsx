@@ -197,6 +197,7 @@ function Preview({ now, next, dirty, compId, compName }: {
     { label: "Ballon d'Or", now: now.world.ballonDOr[0]?.pid, next: next.world.ballonDOr[0]?.pid },
     { label: "Goalkeeper of the Year", now: now.world.goalkeeperOfYear?.[0]?.pid, next: next.world.goalkeeperOfYear?.[0]?.pid },
     { label: "Defender of the Year", now: now.world.defenderOfYear?.[0]?.pid, next: next.world.defenderOfYear?.[0]?.pid },
+    { label: "Golden Boy", now: now.world.goldenBoy?.[0]?.pid, next: next.world.goldenBoy?.[0]?.pid },
   ];
   if (compId !== null) {
     rows.push({
@@ -468,8 +469,9 @@ export function AwardFormulas() {
 
         <div className="fw-semibold small mt-3 mb-1">Worldwide awards</div>
         <div className="text-muted small mb-2">
-          The Ballon d&apos;Or, World XI and Goalkeeper and Defender of the Year add all of these on top of a
-          player&apos;s league season.
+          The Ballon d&apos;Or, World XI, Goalkeeper and Defender of the Year and the Golden Boy add all of
+          these on top of a player&apos;s league season. The Golden Boy is the Ballon d&apos;Or&apos;s score over the
+          under-21s, so it follows every change you make to the Ballon d&apos;Or.
         </div>
 
         <div className="small text-secondary mt-2 mb-2">Continental Cup</div>

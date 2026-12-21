@@ -61,7 +61,7 @@ const sameSettings = (a: ContinentalFormatSettings, b: ContinentalFormatSettings
  * the format it was drawn with.
  */
 export function ContinentalFormats() {
-  const { league, godModeSetContinentalFormatAction } = useLeague();
+  const { league, godModeSetContinentalFormatAction, godModeSetClubWorldCupEnabledAction } = useLeague();
   if (!league) return null;
   // The size settings reach every qualification question through this map, so
   // the preview has to be built from it too — otherwise the sentence describes
@@ -75,6 +75,27 @@ export function ContinentalFormats() {
 
   return (
     <div>
+      <div className="card mb-3">
+        <div className="card-body">
+          <div className="form-check form-switch mb-1">
+            <input
+              id="god-club-world-cup"
+              type="checkbox"
+              className="form-check-input"
+              checked={league.clubWorldCupEnabled !== false}
+              onChange={(e) => void godModeSetClubWorldCupEnabledAction(e.target.checked)}
+            />
+            <label className="form-check-label" htmlFor="god-club-world-cup">
+              Hold the Club World Cup
+            </label>
+          </div>
+          <p className="small text-secondary mb-0">
+            The 32-club tournament every four summers. Switching it off stops the next one being
+            drawn; one that&apos;s already been drawn still gets played. It pays nothing and nothing
+            in it carries over, so this changes no other result in your world.
+          </p>
+        </div>
+      </div>
       <p className="small text-secondary">
         Change how the club continental competitions are played. A change starts with next
         season&apos;s draw, so anything already under way finishes the way it started. Prize money is

@@ -26,6 +26,7 @@ import { computeStandings } from "../../core/standings.js";
 import { nextMatchday } from "../../core/transfers/window.js";
 import { SimTargetForm } from "../components/SimTargetForm.js";
 import { isIntlStagePending } from "../../core/international/index.js";
+import { ClubWorldCupStageCard, clubWorldCupStageOffered } from "../components/ClubWorldCupStageCard.js";
 import { playoffsPending } from "../../core/playoffStages.js";
 import { PlayoffStageCard } from "../components/PlayoffStageCard.js";
 import {
@@ -112,6 +113,8 @@ export function SpectatorDashboard({ league }: { league: LeagueStore }) {
                 onStage={() => playoffStageAction("stage")}
                 onThrough={() => playoffStageAction("through")}
               />
+            ) : clubWorldCupStageOffered(league) ? (
+              <ClubWorldCupStageCard simming={simming} spectator />
             ) : isIntlStagePending(league.international) ? (
               <>
                 <p className="card-text">

@@ -3833,6 +3833,22 @@ export const BALLON_DOR_SHORTLIST = 10;
 export const WORLD_POSITION_AWARD_SHORTLIST = 5;
 
 /**
+ * The Golden Boy: the best player in the world aged UNDER 21, scored exactly
+ * like the Ballon d'Or (same `potyScore` base, same cross-competition terms,
+ * same appearance bar) over the under-21s alone. See `goldenBoy` in
+ * worldAwards.ts.
+ *
+ * **The age is the one the game showed him all season**: `season - born` for
+ * the season being judged, which is what every page displays while that season
+ * is played (ages only tick over when the offseason advances `league.season`).
+ * So a player is eligible when that number is at most this, i.e. 20 or younger.
+ */
+export const GOLDEN_BOY_MAX_AGE = 20;
+
+/** How many players the Golden Boy ranking keeps (the winner plus his shortlist). Same depth as the position awards. */
+export const GOLDEN_BOY_SHORTLIST = 5;
+
+/**
  * How much more everything *outside* a player's own league season counts in the
  * awards scored on `totsScore` — the World Team of the Year, the Goalkeeper of
  * the Year and the Defender of the Year.
@@ -5433,6 +5449,57 @@ export function isConfederationCupSeason(season: number): boolean {
  * the confederation cups land on season%4==2.
  */
 export const CONFEDERATION_CUP_QUALIFYING_LEG = 1;
+
+/* ── Club World Cup ──────────────────────────────────────────────────────────
+ * A 32-club tournament between Europe's and the Americas' best clubs, played
+ * every four years in the summer break. See src/core/clubWorldCup/. It is
+ * deliberately worth nothing outside itself: no money, no reputation, no
+ * injuries or cards carried out, its own rng streams.
+ */
+
+/** Display name of the club tournament. */
+export const CLUB_WORLD_CUP_NAME = "Club World Cup";
+
+/**
+ * Which season of the four-year international cycle hosts it: the offseason
+ * after a season with `season % INTL_CYCLE_YEARS === 3`. That is one summer
+ * after the confederation cups (%4 == 2) and one before the World Cup (%4 == 0),
+ * the real 2024 Euro, 2025 Club World Cup, 2026 World Cup spacing.
+ */
+export const CLUB_WORLD_CUP_CYCLE_SEASON = 3;
+
+/** True when the offseason that follows `season` stages a Club World Cup. */
+export function isClubWorldCupSeason(season: number): boolean {
+  return season % INTL_CYCLE_YEARS === CLUB_WORLD_CUP_CYCLE_SEASON;
+}
+
+/** The field: eight groups of four. */
+export const CLUB_WORLD_CUP_SIZE = 32;
+
+/**
+ * Places per region when both continents exist. Real 2025 was UEFA 12,
+ * CONMEBOL 6, CONCACAF 4 plus the host; Asia, Africa and Oceania's nine places
+ * have nowhere to go in this world, so they are shared out at roughly that
+ * ratio. A region that cannot fill its share hands the rest to the other one.
+ */
+export const CLUB_WORLD_CUP_REGION_PLACES: Readonly<Record<ContinentalRegion, number>> = {
+  europe: 20,
+  americas: 12,
+};
+
+/**
+ * Most clubs one country may send. The real rule is two; three lets a big-four
+ * league send its three best and works out at exactly three per American
+ * country. Every winner of the region's top competition qualifies even past
+ * the cap, and the cap relaxes only when a region could not otherwise fill.
+ */
+export const CLUB_WORLD_CUP_COUNTRY_CAP = 3;
+
+/** At most this many European clubs share a group, so every group has an American side when both exist. */
+export const CLUB_WORLD_CUP_MAX_EUROPEANS_PER_GROUP = 3;
+
+/** rng-stream tag, kept clear of every other competition's (super cups 0x5c00, international 900+). */
+export const CLUB_WORLD_CUP_STREAM = 0xc3c0;
 
 /**
  * Fewest nations a confederation needs before it holds a championship at all.

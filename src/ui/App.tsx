@@ -16,6 +16,7 @@ import { DomesticCup } from "./pages/DomesticCup.js";
 import { PromotionPlayoffs } from "./pages/PromotionPlayoffs.js";
 import { TitlePlayoffs } from "./pages/TitlePlayoffs.js";
 import { ChampionsCups } from "./pages/ChampionsCups.js";
+import { ClubWorldCupPage } from "./pages/ClubWorldCup.js";
 import { NTWorldCup } from "./pages/nationalTeams/WorldCup.js";
 import { NTMySquad } from "./pages/nationalTeams/MySquad.js";
 import { NTPlayerPool } from "./pages/nationalTeams/PlayerPool.js";
@@ -44,6 +45,7 @@ import { Loans } from "./pages/Loans.js";
 import { Finance } from "./pages/Finance.js";
 import { GodMode } from "./pages/GodMode.js";
 import { Manager } from "./pages/Manager.js";
+import { ManagerHistory } from "./pages/ManagerHistory.js";
 import { NewsFeed } from "./pages/NewsFeed.js";
 import { Awards } from "./pages/Awards.js";
 import { ClubHistory } from "./pages/ClubHistory.js";
@@ -141,6 +143,7 @@ export function App() {
             <Route path="/promotion-playoffs" element={<PromotionPlayoffs />} />
             <Route path="/title-playoffs" element={<TitlePlayoffs />} />
             <Route path="/champions-cups" element={<ChampionsCups />} />
+            <Route path="/club-world-cup" element={<ClubWorldCupPage />} />
             <Route path="/national-teams/my-squad" element={<NTMySquad />} />
             <Route path="/national-teams/player-pool" element={<NTPlayerPool />} />
             <Route path="/national-teams/federation" element={<NTFederation />} />
@@ -208,6 +211,7 @@ export function App() {
             <Route path="/loans" element={<ClubOnly><Loans /></ClubOnly>} />
             <Route path="/finance" element={<ClubOnly><Finance /></ClubOnly>} />
             <Route path="/manager" element={<ClubOnly><Manager /></ClubOnly>} />
+            <Route path="/manager/history" element={<ClubOnly><ManagerHistory /></ClubOnly>} />
             <Route path="/god-mode" element={<GodMode />} />
             <Route path="/player/:pid" element={<PlayerProfile />} />
           </Route>

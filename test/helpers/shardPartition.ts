@@ -199,6 +199,8 @@ export const FILE_WEIGHTS_SECONDS: Readonly<Record<string, number>> = {
   "test/validation/m4-multiseason.test.ts": 413,
   "test/db/migrate.test.ts": 355,
   "test/core/superCup.test.ts": 353,
+  // One full season plus two offseasons for the neutrality gate; ~240s solo in a cloud container.
+  "test/core/clubWorldCup.test.ts": 260,
   "test/core/loans.test.ts": 353,
   "test/ui/transfersRender.test.tsx": 339,
   "test/core/offseasonSolvency.test.ts": 335,

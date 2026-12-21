@@ -28,6 +28,7 @@ export function Sidebar({ open, onNavigate }: SidebarProps) {
       <NavLink to="/americas-cup" className="nav-link" onClick={onNavigate}>Americas Cup</NavLink>
       <NavLink to="/domestic-cup" className="nav-link" onClick={onNavigate}>Domestic Cup</NavLink>
       <NavLink to="/champions-cups" className="nav-link" onClick={onNavigate}>Champions Cups</NavLink>
+      <NavLink to="/club-world-cup" className="nav-link" onClick={onNavigate}>Club World Cup</NavLink>
       <NavLink to="/promotion-playoffs" className="nav-link" onClick={onNavigate}>Promotion Playoffs</NavLink>
       <NavLink to="/title-playoffs" className="nav-link" onClick={onNavigate}>Title Playoffs</NavLink>
       <NavLink to="/power-rankings" className="nav-link" onClick={onNavigate}>Power Rankings</NavLink>
@@ -56,7 +57,8 @@ export function Sidebar({ open, onNavigate }: SidebarProps) {
       {!spectating && (
         <>
           <div className="nav-section">Team</div>
-          <NavLink to="/manager" className="nav-link" onClick={onNavigate}>Manager</NavLink>
+          <NavLink to="/manager" end className="nav-link" onClick={onNavigate}>Manager</NavLink>
+          <NavLink to="/manager/history" className="nav-link" onClick={onNavigate}>Manager History</NavLink>
           <NavLink to="/roster" className="nav-link" onClick={onNavigate}>Roster</NavLink>
           <NavLink to="/transfers" className="nav-link" onClick={onNavigate}>Transfers</NavLink>
           <NavLink to="/watchlist" className="nav-link" onClick={onNavigate}>Watchlist</NavLink>

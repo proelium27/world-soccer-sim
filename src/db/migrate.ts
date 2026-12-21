@@ -797,6 +797,10 @@ function migrateFields(league: LeagueStore): LeagueStore {
     // stays null forever there, which is exactly right.
     americasCup: anyVersion.americasCup ?? null,
     americasCupHistory: (anyVersion.americasCupHistory ?? []).map((c) => archiveCup(c)),
+    // The Club World Cup (2026-12). Never backfilled: a summer played before it
+    // existed held none, so absent is the truth rather than a gap.
+    clubWorldCup: anyVersion.clubWorldCup ?? null,
+    clubWorldCupHistory: anyVersion.clubWorldCupHistory ?? [],
     // Pre-domestic-cup saves start with none rather than having one drawn
     // mid-season: a cup drawn in, say, February would have to cram its rounds
     // into the matchdays that are left, and half of them are already gone. The
@@ -880,6 +884,11 @@ function migrateFields(league: LeagueStore): LeagueStore {
     // tournaments they never picked a squad for. An existing dynasty can take a
     // national job the next time one is offered, which is the following
     // offseason at the latest.
+    // `campaignLog` here and `manager.seasonLog` below are left absent on
+    // purpose, not backfilled: the board's past verdicts and a past season's
+    // individual results were never stored, so there is nothing true to
+    // reconstruct, and the Manager History page reads a missing season as
+    // "not recorded" (core/manager/careerHistory.ts).
     nationalManager: anyVersion.nationalManager ?? emptyNationalManagerState(),
     // God Mode sandbox editing defaults off for any save that predates it.
     godMode: anyVersion.godMode ?? false,

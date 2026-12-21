@@ -18,6 +18,7 @@ import type { DomesticCupState } from "./domesticCup/types.js";
 import type { PromotionPlayoff } from "./promotionPlayoff.js";
 import type { TitlePlayoff } from "./titlePlayoff.js";
 import type { SuperCupTie } from "./superCup/types.js";
+import type { ClubWorldCup } from "./clubWorldCup/types.js";
 import { buildDomesticCups } from "./domesticCup/cup.js";
 import type { InternationalState } from "./international/types.js";
 import { emptyInternationalState } from "./international/index.js";
@@ -229,6 +230,21 @@ export interface LeagueStore {
   americasCup?: CupState | null;
   /** Every completed Americas Cup, oldest first (archived at offseason rollover). */
   americasCupHistory?: CupState[];
+  /**
+   * This summer's Club World Cup while it is being played (see
+   * core/clubWorldCup), with box scores. Drawn when a `season % 4 == 3` season
+   * ends, played in stages during the offseason, and archived into
+   * `clubWorldCupHistory` at the advance, which also plays anything left.
+   * Optional, no backfill: a save from before it existed simply has none.
+   */
+  clubWorldCup?: ClubWorldCup | null;
+  /** Every finished Club World Cup, oldest first, box scores folded into stat lines. */
+  clubWorldCupHistory?: ClubWorldCup[];
+  /**
+   * God Mode's switch for the Club World Cup. Absent means on. Read only at the
+   * draw, so switching it off never cancels an edition already drawn.
+   */
+  clubWorldCupEnabled?: boolean;
   /**
    * This season's domestic cups, one per country — a straight knockout across
    * both of a country's divisions, drawn open round by round. Unlike the
@@ -569,6 +585,8 @@ export function createLeagueState(
     // And the Americas Cup, seeded the same way from the same tables.
     americasCup: null,
     americasCupHistory: [],
+    clubWorldCup: null,
+    clubWorldCupHistory: [],
     // Domestic cups need no qualification, so unlike the Continental Cup they
     // run from season 1. Drawn with no tables to rank on, which the field
     // builder handles by falling back to tid order.

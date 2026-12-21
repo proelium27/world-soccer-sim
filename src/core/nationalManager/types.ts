@@ -76,6 +76,21 @@ export interface NationalVerdictRecord extends CampaignVerdict {
   previousConfidence: number;
 }
 
+/**
+ * One campaign the federation judged you on, kept for the Manager History page
+ * (`lastVerdict` only holds the newest). Written by `reviewNationalCampaign`.
+ */
+export interface NationalCampaignLog {
+  season: number;
+  nation: string;
+  competition: string;
+  expectedRank: number;
+  nations: number;
+  previousConfidence: number;
+  confidence: number;
+  sacked: boolean;
+}
+
 export interface NationalManagerState {
   /**
    * The country you manage, or null if you don't manage one. Null is an
@@ -108,6 +123,8 @@ export interface NationalManagerState {
    * optional for the same reason. Read through `nationInterests`.
    */
   interests?: string[];
+  /** Every campaign judged, oldest first. Optional, not backfilled: absent means not recorded. */
+  campaignLog?: NationalCampaignLog[];
 }
 
 /**

@@ -34,6 +34,8 @@ export interface ClubSeasonRecord {
   goalkeeperOfYearPid: number | null;
   /** This club's Defender of the Year that season, if any. */
   defenderOfYearPid: number | null;
+  /** This club's Golden Boy (best under-21 in the world) that season, if any. */
+  goldenBoyPid: number | null;
   /** This club's players selected in the season's World Team of the Year. */
   worldTeamOfYearPids: number[];
   /** This club's Americas Player of the Year that season, if any (`WorldAwards.americas`). */
@@ -115,6 +117,12 @@ export interface ClubHistory {
    * there is no per-season row for it to hang from.
    */
   superCupTitles: number[];
+  /**
+   * Seasons (whose summer hosted it) the club won the Club World Cup, newest
+   * first. Read off the competition's own records, live and archived, for the
+   * same reason as the super cups: it belongs to no season's table.
+   */
+  clubWorldCupTitles: number[];
   playerOfSeason: ClubIndividualHonour[];
   goldenBoots: ClubIndividualHonour[];
   teamOfSeasonSelections: ClubIndividualHonour[];
@@ -124,6 +132,8 @@ export interface ClubHistory {
   goalkeeperOfYearWinners: ClubIndividualHonour[];
   /** Seasons one of the club's players was the world's best defender, newest first. */
   defenderOfYearWinners: ClubIndividualHonour[];
+  /** Seasons one of the club's players won the Golden Boy, newest first. */
+  goldenBoyWinners: ClubIndividualHonour[];
   /** World Team of the Year places won by the club's players, newest first. */
   worldTeamOfYearSelections: ClubIndividualHonour[];
   /** Seasons one of the club's players was the Americas Player of the Year, newest first. */
@@ -229,6 +239,13 @@ export function computeClubHistory(league: LeagueStore, tid: number): ClubHistor
     .filter((sc) => superCupChampion(sc) === tid)
     .map((sc) => sc.season)
     .sort((a, b) => b - a);
+  const clubWorldCupTitles = [
+    ...(league.clubWorldCupHistory ?? []),
+    ...(league.clubWorldCup ? [league.clubWorldCup] : []),
+  ]
+    .filter((c) => c.championTid === tid)
+    .map((c) => c.season)
+    .sort((a, b) => b - a);
 
   const records: ClubSeasonRecord[] = ordered.map((entry, i) => {
     const compId = entry.compsByTid[tid];
@@ -267,6 +284,8 @@ export function computeClubHistory(league: LeagueStore, tid: number): ClubHistor
     const goalkeeperOfYearPid = belongs(bestKeeper) ? bestKeeper : null;
     const bestDefender = world?.defenderOfYear?.[0]?.pid ?? null;
     const defenderOfYearPid = belongs(bestDefender) ? bestDefender : null;
+    const bestYoungster = world?.goldenBoy?.[0]?.pid ?? null;
+    const goldenBoyPid = belongs(bestYoungster) ? bestYoungster : null;
     const worldTeamOfYearPids = world
       ? world.worldTeamOfYear.filter((pid): pid is number => belongs(pid))
       : [];
@@ -325,6 +344,7 @@ export function computeClubHistory(league: LeagueStore, tid: number): ClubHistor
       ballonDOrPid,
       goalkeeperOfYearPid,
       defenderOfYearPid,
+      goldenBoyPid,
       worldTeamOfYearPids,
       americasPlayerOfYearPid,
       americasGoalkeeperOfYearPid,
@@ -406,6 +426,7 @@ export function computeClubHistory(league: LeagueStore, tid: number): ClubHistor
       .filter((r) => r.americasRun?.isRunnerUp)
       .map((r) => r.season),
     superCupTitles,
+    clubWorldCupTitles,
     domesticCupTitles: newest
       .filter((r) => r.domesticCupRun?.isChampion)
       .map((r) => r.season),
@@ -425,6 +446,9 @@ export function computeClubHistory(league: LeagueStore, tid: number): ClubHistor
     defenderOfYearWinners: newest
       .filter((r) => r.defenderOfYearPid !== null)
       .map((r) => ({ season: r.season, compId: r.compId, pid: r.defenderOfYearPid! })),
+    goldenBoyWinners: newest
+      .filter((r) => r.goldenBoyPid !== null)
+      .map((r) => ({ season: r.season, compId: r.compId, pid: r.goldenBoyPid! })),
     worldTeamOfYearSelections: newest.flatMap((r) =>
       r.worldTeamOfYearPids.map((pid) => ({ season: r.season, compId: r.compId, pid })),
     ),

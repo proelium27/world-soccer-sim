@@ -103,6 +103,8 @@ export function newsHeadlineNode(item: FeedItem, ctx: NewsHeadlineContext): Reac
         return <>{who} is Goalkeeper of the Year</>;
       case "defenderOfYear":
         return <>{who} is Defender of the Year</>;
+      case "goldenBoy":
+        return <>{who} wins the Golden Boy</>;
       case "americasPlayerOfYear":
         return <>{who} is Americas Player of the Year</>;
       case "americasTeamOfYear":
