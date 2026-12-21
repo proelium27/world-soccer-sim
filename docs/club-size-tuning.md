@@ -76,3 +76,15 @@ Two ways forward need a user call, because they touch a core invariant or a scop
 - **Development edge at big clubs:** players at giants/big clubs grow a little more and decline a little slower ("better facilities"). It counters the measured −0.9 OVR/yr drag at the top directly. Risk: the anti-inflation equilibrium (core invariant; dynasty audits) and the user's club gets it too.
 - **The sd floor (option C):** stop the engine reading a compressing league as more even. It doesn't keep giants ahead in squad terms, but it keeps whatever gap remains decisive.
 - Or **accept the partial result:** about a decade of giant dominance from each new world, then a more open era.
+
+## Round 5: + development edge (user call 2026-12-21). Gains ×1.3 / losses ×0.7 at giants, ×1.15 / ×0.85 at big clubs
+
+Applied after every progression draw (hash-rounded, so the mean is exact and no shared rng moves). 1 seed × 15 seasons:
+
+| Seasons | #1-#5 gap | Best squad wins | Giants' squad rank | Titles: giant / big / mid / small |
+|---|---|---|---|---|
+| 1-5 | 5.4 | 33% | 1.5 | 14 / 9 / 2 / 0 |
+| 6-10 | 4.1-5.1 | 33% | 1.5 | 16 / 5 / 3 / 1 |
+| 11-15 | 3.0-3.6 | 30-40% | 1.6 | 11 / 6 / 1 / 2 |
+
+**First round where the giants hold all the way through.** The #1-#5 gap target (≥3) is met. Still short: the best squad wins 30-40% (target 45-60%) and there are 5.0 champions per decade (target 3-4.5). Part of that is structural: each league's two giants started with the same head start, so they split titles.
